@@ -6,6 +6,7 @@ mod cleanup;
 pub mod config;
 pub mod diagnostics;
 pub mod dispatch;
+pub mod environments;
 pub mod execution;
 pub mod facade;
 pub mod telemetry;

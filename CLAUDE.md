@@ -55,6 +55,7 @@ crates/ags-runtime/
     ├── runtime/                 # All business logic and external interaction
     │   ├── cleanup.rs           # Startup cleanup of stale temp files
     │   ├── execution.rs         # Top-level command execution coordinator
+    │   ├── environments.rs      # Known AGS deployments, recognised by Base URL: shared host matcher, built-in login client
     │   ├── ams_upload/          # `ags ams upload` — bespoke (non-workflow) upload pipeline
     │   │   ├── mod.rs           # UploadRequest, TargetArchitecture, Runtime facade methods
     │   │   ├── entrypoint.rs    # Name/directory checks, filename case, entrypoint classification

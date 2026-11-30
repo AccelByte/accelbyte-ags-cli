@@ -1806,7 +1806,7 @@ fn build_login_subcommand() -> Command {
              \x20   credentials are stored.\n\n\
              \x20 Resolution order:\n\n\
              \x20   Base URL:       --base-url → AGS_BASE_URL → config → prompt\n\
-             \x20   Client ID:      --client-id → AGS_CLIENT_ID → config → prompt\n\
+             \x20   Client ID:      --client-id → AGS_CLIENT_ID → config → built-in client (browser login, some Base URLs) → prompt\n\
              \x20                   (browser login: press Enter at the prompt to create one)\n\
              \x20   Client Secret:  --client-secret → AGS_CLIENT_SECRET → keychain → prompt\n\n\
              \x20 With --format json, outputs one of:\n\

@@ -40,9 +40,13 @@ const NEW_CLIENT_ID_PROMPT: &str = "Paste the new client's Client ID: ";
 const CREDENTIALS_CLIENT_ID_PROMPT: &str =
     "Enter Client ID (e.g. 2c7308eb4f3d48e3b892fa0794f14a9c): ";
 
-/// Build the line naming which IAM client the CLI is signing in with.
-fn signing_in_line(client_id: &str) -> String {
-    format!("Signing in with IAM client {client_id}")
+/// Build the line naming which IAM client the CLI is signing in with. The
+/// built-in client is named as such, because the user did not choose it.
+fn signing_in_line(client_id: &str, source: &ClientIdSource) -> String {
+    match source {
+        ClientIdSource::BuiltIn => format!("Signing in with IAM client {client_id} ({source})"),
+        _ => format!("Signing in with IAM client {client_id}"),
+    }
 }
 
 /// Run the `ags auth` command path, owning frontend construction and lifecycle.
@@ -320,18 +324,15 @@ async fn handle_login_with_browser(
     )?;
 
     // Resolve client ID with source tracking so error messages can name
-    // where the value came from (--client-id, AGS_CLIENT_ID, or profile).
-    let (client_id, source, redirect_hint_shown) = if let Some(id) = flag_client_id {
-        (id, ClientIdSource::Flag, false)
-    } else if let Some((id, credential_source)) =
-        ags_runtime::runtime::auth::credentials::resolve_client_id(profile)
-    {
-        let source = match credential_source {
-            ags_runtime::runtime::auth::credentials::CredentialSource::Environment => {
-                ClientIdSource::Environment
-            }
-            _ => ClientIdSource::Profile(profile.to_string()),
-        };
+    // where the value came from (--client-id, AGS_CLIENT_ID, profile, or the
+    // built-in client for this Base URL).
+    let chosen = choose_login_client_id(
+        flag_client_id,
+        ags_runtime::runtime::auth::credentials::resolve_client_id(profile),
+        ags_runtime::runtime::environments::builtin_login_client_id(&base_url),
+        profile,
+    );
+    let (client_id, source, redirect_hint_shown) = if let Some((id, source)) = chosen {
         (id, source, false)
     } else if is_prompt_blocked {
         return Err(CliError::Usage {
@@ -413,7 +414,7 @@ async fn handle_login_with_browser(
     // The authorize-URL block writes directly to stderr — no owned login run
     // lifecycle exists yet, and stdout stays free for JSON.
     crate::frontend::write_stderr_line(&style::info(
-        &signing_in_line(&client_id),
+        &signing_in_line(&client_id, &source),
         style::is_stderr_enabled(),
     ));
     crate::frontend::write_stderr_line(""); // blank line separator
@@ -739,6 +740,34 @@ async fn resolve_client_secret_for_login(
     Ok(secret)
 }
 
+/// Choose the client ID for a browser login and where it came from, in the
+/// configuration precedence order: `--client-id`, then `AGS_CLIENT_ID` or the
+/// profile, then the built-in client for the Base URL. `None` when no source
+/// has one, so the caller prompts, or refuses when input is not allowed.
+fn choose_login_client_id(
+    flag_client_id: Option<String>,
+    configured: Option<(
+        String,
+        ags_runtime::runtime::auth::credentials::CredentialSource,
+    )>,
+    builtin_client_id: Option<&str>,
+    profile: &str,
+) -> Option<(String, ClientIdSource)> {
+    if let Some(id) = flag_client_id {
+        return Some((id, ClientIdSource::Flag));
+    }
+    if let Some((id, credential_source)) = configured {
+        let source = match credential_source {
+            ags_runtime::runtime::auth::credentials::CredentialSource::Environment => {
+                ClientIdSource::Environment
+            }
+            _ => ClientIdSource::Profile(profile.to_string()),
+        };
+        return Some((id, source));
+    }
+    builtin_client_id.map(|id| (id.to_string(), ClientIdSource::BuiltIn))
+}
+
 /// Delegate to the crate-level shared stdin reader in `errors.rs`.
 fn read_stdin_line() -> Result<String, CliError> {
     crate::errors::read_stdin_line()
@@ -895,6 +924,8 @@ enum ClientIdSource {
     Environment,
     Profile(String),
     Prompt,
+    /// The built-in client for the Base URL, used when no other source has one.
+    BuiltIn,
 }
 
 impl std::fmt::Display for ClientIdSource {
@@ -904,6 +935,7 @@ impl std::fmt::Display for ClientIdSource {
             Self::Environment => write!(f, "AGS_CLIENT_ID"),
             Self::Profile(name) => write!(f, "profile \"{name}\""),
             Self::Prompt => write!(f, "prompt"),
+            Self::BuiltIn => write!(f, "the built-in client for this Base URL"),
         }
     }
 }
@@ -992,6 +1024,21 @@ fn client_rejected_error_message(id: &str, source: &ClientIdSource, error: &str)
     let id = terminal_safe(id);
     let error = terminal_safe(error);
     format!("IAM rejected client \"{id}\" (from {source}): {error}.")
+}
+
+/// Suggestion on the usage error when IAM refuses the built-in client. The
+/// user cannot fix that client, so the suggestion names the way around it.
+const BUILTIN_CLIENT_REFUSED_SUGGESTION: &str =
+    "Pass --client-id with a public IAM client from the namespace that holds your account.";
+
+/// The suggestion on the usage error for a configured client ID that IAM
+/// refuses: `default` for an ID the user supplied, and
+/// [`BUILTIN_CLIENT_REFUSED_SUGGESTION`] for the built-in client.
+fn configured_error_suggestion(source: &ClientIdSource, default: &'static str) -> &'static str {
+    match source {
+        ClientIdSource::BuiltIn => BUILTIN_CLIENT_REFUSED_SUGGESTION,
+        _ => default,
+    }
 }
 
 const NO_VALID_CLIENT_MESSAGE: &str = "No valid client ID after 3 attempts.";
@@ -1097,7 +1144,10 @@ async fn run_client_check_loop(
                 warning_reason: None,
                 warning_tip: CLIENT_NOT_FOUND_WARNING_TIP,
                 configured_error_message: client_not_found_error_message(&client_id, source),
-                configured_error_suggestion: CLIENT_NOT_FOUND_ERROR_SUGGESTION,
+                configured_error_suggestion: configured_error_suggestion(
+                    source,
+                    CLIENT_NOT_FOUND_ERROR_SUGGESTION,
+                ),
                 configured_error_detail: None,
             }),
             oauth::ClientCheck::Rejected { error, description } => {
@@ -1109,7 +1159,10 @@ async fn run_client_check_loop(
                     configured_error_message: client_rejected_error_message(
                         &client_id, source, error,
                     ),
-                    configured_error_suggestion: CHECK_CLIENT_ID_TIP,
+                    configured_error_suggestion: configured_error_suggestion(
+                        source,
+                        CHECK_CLIENT_ID_TIP,
+                    ),
                     configured_error_detail: clean_desc,
                 })
             }
@@ -1420,8 +1473,125 @@ mod tests {
     #[test]
     fn test_signing_in_line_names_client() {
         assert_eq!(
-            super::signing_in_line("abc123"),
+            super::signing_in_line("abc123", &ClientIdSource::Flag),
             "Signing in with IAM client abc123"
+        );
+    }
+
+    // ── Built-in client: choice, messages, and check loop ──
+
+    use ags_runtime::runtime::auth::credentials::CredentialSource;
+    use ags_runtime::runtime::environments::{
+        builtin_login_client_id, XSOLLA_ROOT_PUBLIC_CLIENT_ID,
+    };
+
+    /// A client ID the user gave wins over the built-in client, keeping the
+    /// precedence of the configuration rules: flag, then environment or
+    /// profile, then the built-in default.
+    #[test]
+    fn test_explicit_client_id_wins_over_the_builtin_client() {
+        let builtin = Some(XSOLLA_ROOT_PUBLIC_CLIENT_ID);
+        assert_eq!(
+            super::choose_login_client_id(
+                Some("flag-id".to_string()),
+                Some(("env-id".to_string(), CredentialSource::Environment)),
+                builtin,
+                "work",
+            ),
+            Some(("flag-id".to_string(), ClientIdSource::Flag))
+        );
+        assert_eq!(
+            super::choose_login_client_id(Some("flag-id".to_string()), None, builtin, "work"),
+            Some(("flag-id".to_string(), ClientIdSource::Flag))
+        );
+        assert_eq!(
+            super::choose_login_client_id(
+                None,
+                Some(("env-id".to_string(), CredentialSource::Environment)),
+                builtin,
+                "work",
+            ),
+            Some(("env-id".to_string(), ClientIdSource::Environment))
+        );
+        assert_eq!(
+            super::choose_login_client_id(
+                None,
+                Some(("profile-id".to_string(), CredentialSource::Configuration)),
+                builtin,
+                "work",
+            ),
+            Some((
+                "profile-id".to_string(),
+                ClientIdSource::Profile("work".to_string())
+            ))
+        );
+    }
+
+    /// With no client ID from any source, the built-in client is chosen.
+    #[test]
+    fn test_builtin_client_is_used_when_no_client_id_is_given() {
+        assert_eq!(
+            super::choose_login_client_id(None, None, Some(XSOLLA_ROOT_PUBLIC_CLIENT_ID), "work"),
+            Some((
+                XSOLLA_ROOT_PUBLIC_CLIENT_ID.to_string(),
+                ClientIdSource::BuiltIn
+            ))
+        );
+    }
+
+    /// A Base URL with no built-in client leaves the choice empty, so the
+    /// login prompts (or refuses without input) exactly as before.
+    #[test]
+    fn test_no_builtin_client_outside_known_environments() {
+        for base_url in [
+            "https://demo-game.prod.gamingservices.accelbyte.io",
+            "https://evilgamingservices.xsolla.com",
+            "https://gamingservices.xsolla.com.example.com",
+        ] {
+            let builtin = builtin_login_client_id(base_url);
+            assert_eq!(builtin, None, "{base_url} should have no built-in client");
+            assert_eq!(
+                super::choose_login_client_id(None, None, builtin, "work"),
+                None,
+                "{base_url} should leave the choice empty"
+            );
+        }
+    }
+
+    #[test]
+    fn test_builtin_client_messages_whole_text() {
+        let id = XSOLLA_ROOT_PUBLIC_CLIENT_ID;
+        assert_eq!(
+            super::signing_in_line(id, &ClientIdSource::BuiltIn),
+            format!("Signing in with IAM client {id} (the built-in client for this Base URL)")
+        );
+        assert_eq!(
+            client_not_found_error_message(id, &ClientIdSource::BuiltIn),
+            format!(
+                "IAM has no client with ID \"{id}\" (from the built-in client for this Base URL)."
+            )
+        );
+        assert_eq!(
+            client_rejected_error_message(id, &ClientIdSource::BuiltIn, "unauthorized_client"),
+            format!("IAM rejected client \"{id}\" (from the built-in client for this Base URL): unauthorized_client.")
+        );
+        let builtin_suggestion =
+            "Pass --client-id with a public IAM client from the namespace that holds your account.";
+        assert_eq!(super::BUILTIN_CLIENT_REFUSED_SUGGESTION, builtin_suggestion);
+        for default in [CLIENT_NOT_FOUND_ERROR_SUGGESTION, CHECK_CLIENT_ID_TIP] {
+            assert_eq!(
+                super::configured_error_suggestion(&ClientIdSource::BuiltIn, default),
+                builtin_suggestion
+            );
+            assert_eq!(
+                super::configured_error_suggestion(&ClientIdSource::Flag, default),
+                default
+            );
+        }
+        // A client ID the user gave keeps today's signing-in line.
+        assert_eq!(
+            super::signing_in_line("flag-id", &ClientIdSource::Flag),
+            "Signing in with IAM client flag-id"
         );
     }
 
@@ -1814,6 +1984,65 @@ mod tests {
             other => panic!("expected Usage error, got {other:?}"),
         }
         assert_eq!(io.answers.len(), 0, "should have asked again twice");
+    }
+
+    /// IAM refusing the built-in client stops the login after one check with
+    /// the built-in suggestion, as for a configured ID: the user is never
+    /// asked for another ID.
+    #[test]
+    fn test_check_loop_builtin_client_stops_at_once() {
+        let id = XSOLLA_ROOT_PUBLIC_CLIENT_ID;
+        let cases = [
+            (
+                super::oauth::ClientCheck::NotFound,
+                format!(
+                    "IAM has no client with ID \"{id}\" (from the built-in client for this Base URL)."
+                ),
+            ),
+            (
+                super::oauth::ClientCheck::Rejected {
+                    error: "unauthorized_client".to_string(),
+                    description: None,
+                },
+                format!(
+                    "IAM rejected client \"{id}\" (from the built-in client for this Base URL): unauthorized_client."
+                ),
+            ),
+        ];
+        for (check, expected_message) in cases {
+            // No queued answers: a call to ask_again panics and fails the test.
+            let mut io = FakeCheckIo::new(vec![check], vec![]);
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap();
+            let result = rt.block_on(super::run_client_check_loop(
+                &mut io,
+                "https://gamingservices.xsolla.com",
+                id.to_string(),
+                &ClientIdSource::BuiltIn,
+                "challenge",
+                "state",
+                8080,
+                false,
+            ));
+            match result {
+                Err(CliError::Usage { message, metadata }) => {
+                    assert_eq!(message, expected_message);
+                    assert_eq!(
+                        metadata.and_then(|m| m.suggestion).as_deref(),
+                        Some(
+                            "Pass --client-id with a public IAM client from the namespace that holds your account."
+                        )
+                    );
+                }
+                other => panic!("expected Usage error, got {other:?}"),
+            }
+            assert!(io.checks.is_empty(), "exactly one check should run");
+            assert!(
+                io.warnings.is_empty(),
+                "the built-in client should not print a warning"
+            );
+        }
     }
 
     #[test]

@@ -45,6 +45,10 @@ pub struct AuthorizationCodeLogin {
     pub client_id: String,
     pub code: String,
     pub code_verifier: String,
+    /// The built-in login client of `base_url`, if it has one
+    /// (`environments::builtin_login_client_id`). An `invalid_grant` with
+    /// another client then advises dropping that client.
+    pub builtin_client_id: Option<&'static str>,
 }
 
 // ── Outcome types ──
@@ -236,7 +240,13 @@ pub async fn login_with_authorization_code(
 
     sink.on_event(ProgressEvent::Finished);
 
-    let mut token_result = token_result?;
+    let mut token_result = token_result.map_err(|error| {
+        super::errors::point_invalid_grant_to_builtin_client(
+            error,
+            request.builtin_client_id,
+            &request.client_id,
+        )
+    })?;
 
     if let Some(warning) = token_result.expires_in_warning.take() {
         sink.on_event(ProgressEvent::Message { text: warning });
@@ -1215,6 +1225,7 @@ mod refresh_tests {
                 client_id: "login-client-ac".to_string(),
                 code: "auth-code".to_string(),
                 code_verifier: "verifier".to_string(),
+                builtin_client_id: None,
             },
             &mut sink,
         )
@@ -1226,6 +1237,96 @@ mod refresh_tests {
             .expect("token stored");
         assert_eq!(stored.client_id.as_deref(), Some("login-client-ac"));
         assert_eq!(stored.access_token, "ac-access");
+    }
+
+    /// A browser login whose token exchange IAM answers with HTTP 400
+    /// `invalid_grant` fails with the hint naming the namespace cause, and
+    /// stores no session.
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn test_authorization_code_login_invalid_grant_carries_the_namespace_hint() {
+        let tmp = tempfile::tempdir().unwrap();
+        let _home = TempEnvGuard::set("AGS_HOME", tmp.path().to_str().unwrap());
+        let _no_kc = TempEnvGuard::set("AGS_NO_KEYCHAIN", "1");
+        let _env = clear_cred_env();
+
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/iam/v3/oauth/token"))
+            .and(body_string_contains("grant_type=authorization_code"))
+            .respond_with(ResponseTemplate::new(400).set_body_string(
+                r#"{"error":"invalid_grant","error_description":"invalid token or code verifier"}"#,
+            ))
+            .expect(1)
+            .mount(&server)
+            .await;
+
+        let mut sink = NullSink;
+        let error = login_with_authorization_code(
+            &reqwest::Client::new(),
+            AuthorizationCodeLogin {
+                profile: "default".to_string(),
+                base_url: server.uri(),
+                client_id: "login-client-ac".to_string(),
+                code: "auth-code".to_string(),
+                code_verifier: "verifier".to_string(),
+                builtin_client_id: None,
+            },
+            &mut sink,
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(error.message, "Token exchange failed");
+        assert_eq!(
+            error.hint.as_deref(),
+            Some("IAM looks for your account in the namespace of the IAM client you signed in with, and this error usually means your account is in a different namespace. Sign in with a public IAM client from your account's namespace: ags auth login --client-id <id>.")
+        );
+        assert!(store::get_token_data("default").unwrap().is_none());
+    }
+
+    /// On a Base URL with a built-in client, an `invalid_grant` after a login
+    /// with the user's own client ID advises dropping that ID.
+    #[tokio::test]
+    #[serial_test::serial]
+    async fn test_invalid_grant_on_a_builtin_client_base_url_points_to_the_builtin_client() {
+        let tmp = tempfile::tempdir().unwrap();
+        let _home = TempEnvGuard::set("AGS_HOME", tmp.path().to_str().unwrap());
+        let _no_kc = TempEnvGuard::set("AGS_NO_KEYCHAIN", "1");
+        let _env = clear_cred_env();
+
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/iam/v3/oauth/token"))
+            .and(body_string_contains("grant_type=authorization_code"))
+            .respond_with(ResponseTemplate::new(400).set_body_string(
+                r#"{"error":"invalid_grant","error_description":"invalid token or code verifier"}"#,
+            ))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let mut sink = NullSink;
+        let error = login_with_authorization_code(
+            &reqwest::Client::new(),
+            AuthorizationCodeLogin {
+                profile: "default".to_string(),
+                base_url: server.uri(),
+                client_id: "own-game-client".to_string(),
+                code: "auth-code".to_string(),
+                code_verifier: "verifier".to_string(),
+                builtin_client_id: Some(crate::runtime::environments::XSOLLA_ROOT_PUBLIC_CLIENT_ID),
+            },
+            &mut sink,
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(error.message, "Token exchange failed");
+        assert_eq!(
+            error.hint.as_deref(),
+            Some("IAM looks for your account in the namespace of the IAM client you signed in with, and this error usually means your account is in a different namespace. This Base URL has a built-in client for browser login: remove the client ID wherever you set it (drop --client-id, unset AGS_CLIENT_ID, and run ags config unset client-id), then run ags auth login again.")
+        );
+        assert!(store::get_token_data("default").unwrap().is_none());
     }
 }
 

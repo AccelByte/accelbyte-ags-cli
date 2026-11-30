@@ -1,6 +1,6 @@
 # AGS CLI Reference
 
-Version: 0.5.5  
+Version: 0.5.6  
 Status: Released  
 Scope: Normative product and engineering reference for the AGS CLI
 

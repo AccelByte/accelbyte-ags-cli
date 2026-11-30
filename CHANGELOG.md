@@ -5,6 +5,27 @@ earlier versions see the [releases page](https://github.com/AccelByte/accelbyte-
 
 ## Unreleased
 
+## 0.5.6 — 2026-11-30
+
+### Fixed
+
+- `ags auth login` no longer asks for a client ID on an HTTPS Base URL that has a
+  built-in public IAM client. On environments that keep admin accounts in the publisher
+  namespace, a client from a game namespace cannot sign an admin in, so the CLI now
+  signs in with its built-in client from the publisher namespace. `--client-id`,
+  `AGS_CLIENT_ID` and a client ID saved in the profile still come first.
+- When the token exchange at the end of `ags auth login` fails with HTTP 400
+  `invalid_grant`, the error now names the usual cause: IAM looks for your account
+  in the namespace of the IAM client you signed in with, and your account is in a
+  different one. On a Base URL with a built-in client, when you signed in with a
+  client ID you set yourself, it tells you to remove that ID wherever you set it so
+  the CLI uses its built-in client. The cause is found even when IAM's error
+  message is long.
+
+### Security
+
+- Updated `url` from 2.5.8 to 2.5.9 for a published advisory.
+
 ## 0.5.5 — 2026-11-18
 
 ### Added

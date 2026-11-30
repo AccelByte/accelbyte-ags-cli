@@ -110,7 +110,14 @@ pub enum AuthError {
     #[error("Token refresh failed")]
     TokenRefreshFailed { status: u16, body: String },
     #[error("Token exchange failed")]
-    TokenExchangeFailed { status: u16, body: String },
+    TokenExchangeFailed {
+        status: u16,
+        /// IAM's body, truncated for display.
+        body: String,
+        /// The OAuth `error` code, read from the whole body before it was
+        /// truncated.
+        oauth_error: Option<String>,
+    },
     #[error("Failed to parse token response: {0}")]
     TokenParseFailed(String),
 
@@ -165,6 +172,51 @@ pub enum AuthError {
     TokenFileParseFailed(#[source] serde_json::Error),
     #[error("{}", dir_message(*_0))]
     CannotDetermineDir(AuthResource),
+}
+
+/// Suggestion on a token exchange that IAM refuses with HTTP 400
+/// `invalid_grant` after a browser sign-in that succeeded.
+const INVALID_GRANT_NAMESPACE_SUGGESTION: &str = "IAM looks for your account in the namespace of the IAM client you signed in with, and this error usually means your account is in a different namespace. Sign in with a public IAM client from your account's namespace: ags auth login --client-id <id>.";
+
+/// The OAuth `error` code in a token endpoint's JSON body, or `None` when the
+/// body is not JSON or has no string `error`. Read it from the whole body: a
+/// truncated body is no longer valid JSON.
+pub(crate) fn oauth_error_code(body: &str) -> Option<String> {
+    let payload: serde_json::Value = serde_json::from_str(body).ok()?;
+    payload
+        .get("error")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_string)
+}
+
+/// The suggestion for a failed token exchange: the namespace cause when IAM
+/// answers HTTP 400 with the OAuth error `invalid_grant`, and none for any
+/// other status or error.
+fn token_exchange_suggestion(status: u16, oauth_error: Option<&str>) -> Option<String> {
+    (status == 400 && oauth_error == Some("invalid_grant"))
+        .then(|| INVALID_GRANT_NAMESPACE_SUGGESTION.to_string())
+}
+
+/// Suggestion on the same `invalid_grant` failure when the Base URL has a
+/// built-in login client and the user signed in with a client ID they set
+/// themselves. The CLI keeps using their ID; the advice is to drop it.
+const INVALID_GRANT_BUILTIN_CLIENT_SUGGESTION: &str = "IAM looks for your account in the namespace of the IAM client you signed in with, and this error usually means your account is in a different namespace. This Base URL has a built-in client for browser login: remove the client ID wherever you set it (drop --client-id, unset AGS_CLIENT_ID, and run ags config unset client-id), then run ags auth login again.";
+
+/// Point an `invalid_grant` namespace hint at the built-in client when the
+/// Base URL has one (`builtin_client_id`) and the login used another client
+/// (`used_client_id`). Any other error is returned unchanged.
+pub(crate) fn point_invalid_grant_to_builtin_client(
+    mut error: ags_protocol::error::RuntimeError,
+    builtin_client_id: Option<&str>,
+    used_client_id: &str,
+) -> ags_protocol::error::RuntimeError {
+    let has_namespace_hint = error.hint.as_deref() == Some(INVALID_GRANT_NAMESPACE_SUGGESTION);
+    let used_another_client = builtin_client_id
+        .is_some_and(|builtin| !crate::runtime::config::client_ids_match(builtin, used_client_id));
+    if has_namespace_hint && used_another_client {
+        error.hint = Some(INVALID_GRANT_BUILTIN_CLIENT_SUGGESTION.to_string());
+    }
+    error
 }
 
 /// Build a `NotAuthenticated` `RuntimeError` from labelled parts, packing reason/detail/tip into structured `ErrorDetails`.
@@ -297,13 +349,20 @@ impl From<AuthError> for ags_protocol::error::RuntimeError {
                 Some(format!("HTTP {status}")),
                 None,
             ),
-            AuthError::TokenExchangeFailed { status, body } => build_auth_runtime_error(
-                message,
-                Some(body),
-                None,
-                Some(format!("HTTP {status}")),
-                None,
-            ),
+            AuthError::TokenExchangeFailed {
+                status,
+                body,
+                oauth_error,
+            } => {
+                let suggestion = token_exchange_suggestion(status, oauth_error.as_deref());
+                build_auth_runtime_error(
+                    message,
+                    Some(body),
+                    suggestion,
+                    Some(format!("HTTP {status}")),
+                    None,
+                )
+            }
             AuthError::TokenParseFailed(_)
             | AuthError::CallbackAcceptFailed(_)
             | AuthError::CallbackReadFailed(_)
@@ -573,6 +632,126 @@ mod tests {
             AuthResource::Token,
         ));
         assert_eq!(token_err.message, "Cannot determine token file directory");
+    }
+
+    /// A browser sign-in that succeeds and then gets HTTP 400 `invalid_grant`
+    /// from the token exchange names the namespace cause, while the reason
+    /// still carries IAM's own body.
+    #[test]
+    fn test_token_exchange_invalid_grant_names_the_namespace_cause() {
+        let body =
+            r#"{"error":"invalid_grant","error_description":"invalid token or code verifier"}"#;
+        let error = ags_protocol::error::RuntimeError::from(AuthError::TokenExchangeFailed {
+            status: 400,
+            body: body.to_string(),
+            oauth_error: oauth_error_code(body),
+        });
+        assert_eq!(
+            error.hint.as_deref(),
+            Some("IAM looks for your account in the namespace of the IAM client you signed in with, and this error usually means your account is in a different namespace. Sign in with a public IAM client from your account's namespace: ags auth login --client-id <id>.")
+        );
+        assert_eq!(error.message, "Token exchange failed");
+        let details = error.details.expect("details carry the body");
+        assert_eq!(details.reason.as_deref(), Some(body));
+        assert_eq!(details.detail.as_deref(), Some("HTTP 400"));
+        assert_eq!(
+            details.suggestion_kind,
+            Some(ags_protocol::error::SuggestionKind::Fix)
+        );
+    }
+
+    /// Any other status, any other OAuth error, or a body that is not JSON
+    /// keeps the token exchange error it had before: reason and status, no
+    /// suggestion.
+    #[test]
+    fn test_token_exchange_other_errors_get_no_namespace_hint() {
+        use ags_protocol::error::{ErrorDetails, RuntimeError, RuntimeErrorKind};
+
+        for (status, body) in [
+            (400, r#"{"error":"invalid_request"}"#),
+            (401, r#"{"error":"invalid_grant"}"#),
+            (500, r#"{"error":"invalid_grant"}"#),
+            (500, "Internal Server Error"),
+            (400, "invalid_grant"),
+        ] {
+            let error = RuntimeError::from(AuthError::TokenExchangeFailed {
+                status,
+                body: body.to_string(),
+                oauth_error: oauth_error_code(body),
+            });
+            let expected = RuntimeError {
+                kind: RuntimeErrorKind::NotAuthenticated,
+                message: "Token exchange failed".to_string(),
+                details: Some(Box::new(ErrorDetails {
+                    code: None,
+                    reason: Some(body.to_string()),
+                    detail: Some(format!("HTTP {status}")),
+                    suggestion_kind: None,
+                    tip: None,
+                })),
+                hint: None,
+                trace: None,
+            };
+            assert_eq!(error, expected, "HTTP {status} with body {body}");
+        }
+    }
+
+    fn invalid_grant_error() -> ags_protocol::error::RuntimeError {
+        let body =
+            r#"{"error":"invalid_grant","error_description":"invalid token or code verifier"}"#;
+        ags_protocol::error::RuntimeError::from(AuthError::TokenExchangeFailed {
+            status: 400,
+            body: body.to_string(),
+            oauth_error: oauth_error_code(body),
+        })
+    }
+
+    /// On a Base URL with a built-in client, a login with a client ID the
+    /// user set gets the advice to drop that ID; the rest of the error stays.
+    #[test]
+    fn test_invalid_grant_with_own_client_points_to_the_builtin_client() {
+        let original = invalid_grant_error();
+        let error =
+            point_invalid_grant_to_builtin_client(original.clone(), Some("builtin-id"), "own-id");
+        assert_eq!(
+            error.hint.as_deref(),
+            Some("IAM looks for your account in the namespace of the IAM client you signed in with, and this error usually means your account is in a different namespace. This Base URL has a built-in client for browser login: remove the client ID wherever you set it (drop --client-id, unset AGS_CLIENT_ID, and run ags config unset client-id), then run ags auth login again.")
+        );
+        assert_eq!(error.message, original.message);
+        assert_eq!(error.details, original.details);
+    }
+
+    /// The namespace hint stays when the login already used the built-in
+    /// client, or when the Base URL has none; other errors never change.
+    #[test]
+    fn test_builtin_client_advice_only_for_a_namespace_hint_with_another_client() {
+        let namespace_hint = invalid_grant_error();
+        for (builtin, used) in [(Some("builtin-id"), "builtin-id"), (None, "own-id")] {
+            assert_eq!(
+                point_invalid_grant_to_builtin_client(namespace_hint.clone(), builtin, used),
+                namespace_hint,
+                "builtin {builtin:?}, used {used}"
+            );
+        }
+        // The built-in ID typed with hyphens or capitals is the same client.
+        assert_eq!(
+            point_invalid_grant_to_builtin_client(
+                namespace_hint.clone(),
+                Some("ba70ca015fa24d7782340756ccbca1a3"),
+                "BA70CA01-5FA2-4D77-8234-0756CCBCA1A3",
+            ),
+            namespace_hint,
+            "the built-in client written another way"
+        );
+        let other = ags_protocol::error::RuntimeError::from(AuthError::TokenExchangeFailed {
+            status: 500,
+            body: r#"{"error":"invalid_grant"}"#.to_string(),
+            oauth_error: Some("invalid_grant".to_string()),
+        });
+        assert_eq!(
+            point_invalid_grant_to_builtin_client(other.clone(), Some("builtin-id"), "own-id"),
+            other
+        );
     }
 
     #[test]

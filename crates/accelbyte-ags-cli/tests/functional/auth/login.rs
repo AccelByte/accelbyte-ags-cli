@@ -1364,3 +1364,100 @@ fn find_string_field<'a>(value: &'a serde_json::Value, field: &str) -> Option<&'
         _ => None,
     }
 }
+
+/// Clear every proxy variable, then route one scheme through `proxy`.
+fn route_through(command: &mut assert_cmd::Command, scheme: &str, proxy: &str) {
+    for name in [
+        "HTTP_PROXY",
+        "http_proxy",
+        "HTTPS_PROXY",
+        "https_proxy",
+        "ALL_PROXY",
+        "all_proxy",
+        "NO_PROXY",
+        "no_proxy",
+    ] {
+        command.env_remove(name);
+    }
+    let upper = format!("{}_PROXY", scheme.to_uppercase());
+    let lower = format!("{scheme}_proxy");
+    command.env(upper, proxy).env(lower, proxy);
+}
+
+/// On an HTTPS Base URL with a built-in IAM client, a login that gets no
+/// client ID from `--client-id`, `AGS_CLIENT_ID` or the profile goes on with
+/// the built-in client instead of refusing for a missing client ID. HTTPS
+/// goes through a local mock proxy that refuses every tunnel, so nothing
+/// leaves the machine and the client check fails softly.
+#[tokio::test]
+#[serial_test::serial]
+async fn test_login_uses_the_builtin_client_for_a_known_https_base_url() {
+    let proxy = MockServer::start().await;
+
+    let mut command = ags_isolated();
+    command
+        .args([
+            "--no-input",
+            "auth",
+            "login",
+            "--base-url",
+            "https://gamingservices.xsolla.com",
+        ])
+        .env_remove("AGS_CLIENT_ID");
+    route_through(&mut command, "https", &proxy.uri());
+    let output = command.output().unwrap();
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !stderr.contains("Provide --client-id"),
+        "an HTTPS Base URL with a built-in client must not ask for a client ID:\n{stderr}"
+    );
+    assert!(
+        stderr.contains(
+            "Could not check the client ID with IAM at https://gamingservices.xsolla.com"
+        ),
+        "expected the client check to go through the refusing proxy, got:\n{stderr}"
+    );
+    assert_eq!(output.status.code(), Some(1), "stderr:\n{stderr}");
+    assert!(
+        stderr.contains("requires browser interaction"),
+        "expected browser-interaction refusal, got:\n{stderr}"
+    );
+}
+
+/// Over plain HTTP the same host has no built-in client: the login would
+/// send the authorization code and the PKCE verifier in clear text. The
+/// login refuses for a missing client ID, exactly as on any other Base URL,
+/// and sends nothing.
+#[tokio::test]
+#[serial_test::serial]
+async fn test_login_has_no_builtin_client_over_plain_http() {
+    let proxy = MockServer::start().await;
+
+    let mut command = ags_isolated();
+    command
+        .args([
+            "--no-input",
+            "auth",
+            "login",
+            "--base-url",
+            "http://gamingservices.xsolla.com",
+        ])
+        .env_remove("AGS_CLIENT_ID");
+    route_through(&mut command, "http", &proxy.uri());
+    let output = command.output().unwrap();
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("Provide --client-id or set AGS_CLIENT_ID when running non-interactively."),
+        "plain HTTP must not pick the built-in client, got:\n{stderr}"
+    );
+    assert_eq!(output.status.code(), Some(1), "stderr:\n{stderr}");
+    let requests = proxy.received_requests().await.unwrap();
+    assert!(
+        requests
+            .iter()
+            .all(|request| request.url.path() != "/iam/v3/oauth/authorize"),
+        "no client check should be sent: {requests:?}"
+    );
+}

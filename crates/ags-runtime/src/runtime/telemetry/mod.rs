@@ -32,6 +32,8 @@
 use base64::Engine;
 use posthog_rs::{ClientOptionsBuilder, Event};
 
+use crate::runtime::environments::is_xsolla_base_url;
+
 /// Env var: PostHog project API key. Telemetry is disabled unless this is set
 /// to a non-empty value, or a key was compiled in (see [`BAKED_POSTHOG_KEY`]).
 /// A value set here always takes precedence over a compiled-in key — see
@@ -56,23 +58,6 @@ const BAKED_POSTHOG_KEY: Option<&str> = option_env!("AGS_TELEMETRY_POSTHOG_KEY")
 /// for that profile is off. A run-time [`ENV_POSTHOG_KEY`] is not
 /// profile-aware and still overrides both compile-time keys.
 const BAKED_XSOLLA_POSTHOG_KEY: Option<&str> = option_env!("AGS_TELEMETRY_POSTHOG_KEY_XSOLLA");
-
-/// Host of the Xsolla deployment. Studio subdomains of it match too.
-const XSOLLA_HOST: &str = "gamingservices.xsolla.com";
-
-/// Matches the host exactly or as a dot-delimited suffix, never as a bare
-/// substring, and ignores the trailing dot of a fully qualified host.
-/// Case-insensitive because `url::Url` lowercases hosts. A value without a
-/// scheme does not parse and is not Xsolla's; stored base URLs always have one,
-/// because `is_valid_base_url` requires `http(s)`.
-fn is_xsolla_base_url(base_url: &str) -> bool {
-    url::Url::parse(base_url).is_ok_and(|url| {
-        url.host_str().is_some_and(|host| {
-            let host = host.strip_suffix('.').unwrap_or(host);
-            host == XSOLLA_HOST || host.ends_with(&format!(".{XSOLLA_HOST}"))
-        })
-    })
-}
 
 /// The compile-time key for `profile`'s deployment, chosen by its effective
 /// base URL (`AGS_BASE_URL` wins over the stored one). A profile with no base
@@ -2294,24 +2279,6 @@ mod tests {
         let _key = TempEnvGuard::remove(ENV_POSTHOG_KEY);
         let _dnt = TempEnvGuard::remove(ENV_DO_NOT_TRACK);
         assert!(is_enabled_with(Some("phc_baked")));
-    }
-
-    #[test]
-    fn test_is_xsolla_base_url_matches_the_host_and_its_subdomains_only() {
-        assert!(is_xsolla_base_url("https://gamingservices.xsolla.com"));
-        assert!(is_xsolla_base_url(
-            "https://studio.gamingservices.xsolla.com/"
-        ));
-        assert!(is_xsolla_base_url("https://GamingServices.Xsolla.com"));
-        assert!(is_xsolla_base_url("https://gamingservices.xsolla.com./"));
-        assert!(!is_xsolla_base_url("https://evilgamingservices.xsolla.com"));
-        assert!(!is_xsolla_base_url(
-            "https://gamingservices.xsolla.com.example.com"
-        ));
-        assert!(!is_xsolla_base_url(
-            "https://studio.prod.gamingservices.accelbyte.io"
-        ));
-        assert!(!is_xsolla_base_url("gamingservices.xsolla.com"));
     }
 
     /// Isolates config under a temp home and stores `base_url` (when given) for

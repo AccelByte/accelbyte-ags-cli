@@ -114,6 +114,7 @@ impl crate::runtime::Runtime {
             &self.reqwest_client,
             operations::AuthorizationCodeLogin {
                 profile: profile.to_string(),
+                builtin_client_id: crate::runtime::environments::builtin_login_client_id(&base_url),
                 base_url,
                 client_id,
                 code,

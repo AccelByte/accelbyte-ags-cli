@@ -223,6 +223,8 @@ ags auth login
 
 You will be prompted for the base URL and client ID. The CLI then prints a URL for you to open in your browser and completes authentication through a localhost callback.
 
+Some Base URLs have a built-in public IAM client. On those, over HTTPS only, a browser login that gets no client ID from `--client-id`, `AGS_CLIENT_ID` or your profile signs in with the built-in client, so you are not asked for one.
+
 No client ID yet? Press Enter at the Client ID prompt. The CLI asks for a namespace (unless `--namespace`, `AGS_NAMESPACE`, or your profile sets one) and prints an Admin Portal link that opens the IAM client form with the **AGS CLI** template selected. Create the client there, then paste its client ID. The CLI also lists what to enter if the form opens empty, as it does where your Admin Portal doesn't have the template yet: Client Type **Public**, Client Name **AGS CLI**, and Redirect URI `http://127.0.0.1:8080` (or your `--port`).
 
 ### Client credentials flow (confidential client)

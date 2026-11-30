@@ -203,6 +203,7 @@ pub async fn exchange_authorization_code(
         return Err(RuntimeError::from(AuthError::TokenExchangeFailed {
             status: status.as_u16(),
             body: truncate_token_error_body(&body),
+            oauth_error: super::errors::oauth_error_code(&body),
         }));
     }
 
@@ -245,6 +246,47 @@ fn parse_token_result(body: &str) -> Result<TokenResult, RuntimeError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// IAM's `invalid_grant` answer is recognised from the whole body, so a
+    /// long `error_description` still gets the namespace hint, while the
+    /// body shown to the user stays bounded.
+    #[tokio::test]
+    async fn test_long_invalid_grant_body_keeps_the_hint_and_a_bounded_reason() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+
+        let body = format!(
+            r#"{{"error":"invalid_grant","error_description":"{}"}}"#,
+            "x".repeat(300)
+        );
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/iam/v3/oauth/token"))
+            .respond_with(ResponseTemplate::new(400).set_body_string(body.clone()))
+            .mount(&server)
+            .await;
+
+        let error = exchange_authorization_code(
+            &Client::new(),
+            &server.uri(),
+            "client",
+            None,
+            "code",
+            "verifier",
+        )
+        .await
+        .unwrap_err();
+
+        assert_eq!(
+            error.hint.as_deref(),
+            Some("IAM looks for your account in the namespace of the IAM client you signed in with, and this error usually means your account is in a different namespace. Sign in with a public IAM client from your account's namespace: ags auth login --client-id <id>.")
+        );
+        let details = error.details.expect("details carry the body");
+        assert_eq!(
+            details.reason,
+            Some(truncate_display_text(&body, TOKEN_ERROR_BODY_LIMIT))
+        );
+    }
 
     /// All TokenResult fields must be correctly mapped into TokenData including computed expiry times.
     #[test]
