@@ -56,6 +56,9 @@ pub(crate) fn handle_codegen(
         write_stderr_line(&style::warning(warning, style::is_stderr_enabled()));
     }
     confirm_run(&request, &plan, flags, frontend_context)?;
+    if let Some(staged) = &plan.staged_spec {
+        plan::stage_spec(staged)?;
+    }
     run_make(&plan)?;
 
     let output = output_for(&request, &plan);
@@ -74,10 +77,9 @@ fn request_from_matches(matches: &ArgMatches) -> CodegenRequest {
         pack_dir: path_flag(matches, "pack-dir"),
         sdk_path,
         spec_dir,
-        image_version: matches
-            .get_one::<String>("image-version")
-            .cloned()
-            .unwrap_or_default(),
+        spec_file: matches.get_one::<String>("spec").map(PathBuf::from),
+        service: matches.get_one::<String>("service").cloned(),
+        image_version: matches.get_one::<String>("image-version").cloned(),
         targets: matches
             .get_many::<String>("target")
             .map(|values| values.cloned().collect())
@@ -129,7 +131,20 @@ fn dry_run_preview(
     write_stderr_line(&format!("  Pack:          {}", request.pack_dir.display()));
     write_stderr_line(&format!("  SDK path:      {}", request.sdk_path.display()));
     write_stderr_line(&format!("  Spec dir:      {}", request.spec_dir.display()));
-    write_stderr_line(&format!("  Image version: {}", request.image_version));
+    write_stderr_line(&format!(
+        "  Image version: {}",
+        request
+            .image_version
+            .as_deref()
+            .unwrap_or("(none; CODEGEN_PATH from --var)")
+    ));
+    if let Some(staged) = &plan.staged_spec {
+        write_stderr_line(&format!(
+            "  Stage spec:    {} -> {}",
+            staged.from.display(),
+            staged.to.display()
+        ));
+    }
     write_stderr_line(&format!("  Services:      {}", plan.services.join(", ")));
     write_stderr_line(&format!(
         "  Targets:       {}",
@@ -275,7 +290,9 @@ mod tests {
             pack_dir: PathBuf::from("pack"),
             sdk_path: PathBuf::from("sdk"),
             spec_dir: PathBuf::from("sdk/spec"),
-            image_version: "2026.3.0".to_string(),
+            spec_file: None,
+            service: None,
+            image_version: Some("2026.3.0".to_string()),
             targets: targets.iter().map(|t| (*t).to_string()).collect(),
             extra_vars: Vec::new(),
         }
@@ -331,6 +348,7 @@ mod tests {
             args: vec!["all".to_string()],
             working_dir: None,
             services: vec!["guild".to_string()],
+            staged_spec: None,
             warnings: Vec::new(),
         };
         let output = output_for(&request(&[]), &plan);

@@ -46,7 +46,7 @@ mod tests {
             pack_dir: "/p".to_string(),
             sdk_path: "/sdk".to_string(),
             spec_dir: "/sdk/spec".to_string(),
-            image_version: "2026.3.0".to_string(),
+            image_version: Some("2026.3.0".to_string()),
             targets: vec!["all".to_string()],
             services: vec!["guild".to_string(), "lootbox".to_string()],
             command: "make all".to_string(),

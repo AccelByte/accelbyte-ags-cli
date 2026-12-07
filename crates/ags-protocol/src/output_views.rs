@@ -318,8 +318,9 @@ pub struct CodegenOutput {
     pub sdk_path: String,
     /// The directory the service specs were read from.
     pub spec_dir: String,
-    /// The `accelbyte/extend-codegen-cli` image version used.
-    pub image_version: String,
+    /// The `accelbyte/extend-codegen-cli` image version used; `None` when a
+    /// local `CODEGEN_PATH` was supplied instead.
+    pub image_version: Option<String>,
     /// The `make` targets that ran, in order.
     pub targets: Vec<String>,
     /// The service ids found in the spec directory.

@@ -667,7 +667,10 @@ fn build_codegen_subcommand() -> Command {
              ags extend codegen --pack-dir ./go-pack --sdk-path ./accelbyte-go-modular-sdk \\\n    \
              --image-version 2026.3.0\n\n\
              Some packs need extra make variables, for example the Python pack:\n  \
-             ags extend codegen ... --var VERSION=2026.3.0",
+             ags extend codegen ... --var VERSION=2026.3.0\n\n\
+             Generate from one spec file into a new directory (SDK v2 packs):\n  \
+             ags extend codegen --pack-dir ./go-sdk-v2 --spec ./guild.swagger.json \\\n    \
+             --out ./guild-client --image-version 2026.3.0",
         )
         .disable_help_subcommand(true)
         .arg(
@@ -680,9 +683,24 @@ fn build_codegen_subcommand() -> Command {
         .arg(
             Arg::new("sdk-path")
                 .long("sdk-path")
-                .help("Root of the SDK module checkout to generate into")
+                .visible_alias("out")
+                .help("Root of the SDK module checkout to generate into (--out with --spec; created if missing)")
                 .value_name("path")
                 .required(true),
+        )
+        .arg(
+            Arg::new("spec")
+                .long("spec")
+                .help("Single OpenAPI 2.0 JSON file; copied to <sdk-path>/spec/<service>.json before generating")
+                .value_name("file")
+                .conflicts_with("spec-dir"),
+        )
+        .arg(
+            Arg::new("service")
+                .long("service")
+                .help("Service name for --spec (default: from the spec's x-operationId)")
+                .value_name("name")
+                .requires("spec"),
         )
         .arg(
             Arg::new("spec-dir")
@@ -693,9 +711,8 @@ fn build_codegen_subcommand() -> Command {
         .arg(
             Arg::new("image-version")
                 .long("image-version")
-                .help("Version tag of the accelbyte/extend-codegen-cli image")
-                .value_name("version")
-                .required(true),
+                .help("Version tag of the accelbyte/extend-codegen-cli image (optional when --var CODEGEN_PATH=<command> is given)")
+                .value_name("version"),
         )
         .arg(
             Arg::new("target")

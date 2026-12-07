@@ -57,7 +57,92 @@ fn test_dry_run_lists_services_and_command() {
 
 // ── Argument and input validation ──
 
-/// `--image-version` is required.
+/// With `--var CODEGEN_PATH=...` the image version is optional and is not
+/// passed to make.
+#[test]
+fn test_codegen_path_makes_image_version_optional() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let (pack, sdk) = fixture(tmp.path());
+
+    ags_isolated()
+        .args([
+            "--dry-run",
+            "extend",
+            "codegen",
+            "--pack-dir",
+            pack.to_str().unwrap(),
+            "--sdk-path",
+            sdk.to_str().unwrap(),
+            "--var",
+            "CODEGEN_PATH=python3 -m x",
+        ])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("CODEGEN_PATH=python3 -m x"))
+        .stderr(predicate::str::contains("CODEGEN_IMAGE_VERSION").not());
+}
+
+/// `--spec`/`--out` previews the staging and writes nothing on a dry run.
+#[test]
+fn test_spec_flow_dry_run_stages_nothing() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let (pack, _sdk) = fixture(tmp.path());
+    let spec = tmp.path().join("g.json");
+    std::fs::write(
+        &spec,
+        r#"{"paths":{"/a":{"post":{"x-operationId":"guild/public/guild/create/v1"}}}}"#,
+    )
+    .unwrap();
+    let out = tmp.path().join("out");
+
+    ags_isolated()
+        .args([
+            "--dry-run",
+            "extend",
+            "codegen",
+            "--pack-dir",
+            pack.to_str().unwrap(),
+            "--spec",
+            spec.to_str().unwrap(),
+            "--out",
+            out.to_str().unwrap(),
+            "--image-version",
+            "2026.3.0",
+        ])
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("Stage spec"))
+        .stderr(predicate::str::contains("SERVICE=guild"));
+    assert!(!out.exists(), "dry run must not create the output dir");
+}
+
+/// `--spec` and `--spec-dir` cannot be combined.
+#[test]
+fn test_spec_conflicts_with_spec_dir() {
+    let tmp = tempfile::TempDir::new().unwrap();
+    let (pack, sdk) = fixture(tmp.path());
+    ags_isolated()
+        .args([
+            "--dry-run",
+            "extend",
+            "codegen",
+            "--pack-dir",
+            pack.to_str().unwrap(),
+            "--sdk-path",
+            sdk.to_str().unwrap(),
+            "--spec",
+            "x.json",
+            "--spec-dir",
+            "y",
+            "--image-version",
+            "2026.3.0",
+        ])
+        .assert()
+        .failure();
+}
+
+/// Without `--image-version` and without `CODEGEN_PATH` the command fails
+/// and names the flag.
 #[test]
 fn test_missing_image_version_is_a_usage_error() {
     let tmp = tempfile::TempDir::new().unwrap();

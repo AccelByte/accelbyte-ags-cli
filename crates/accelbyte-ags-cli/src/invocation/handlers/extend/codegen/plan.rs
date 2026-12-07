@@ -18,10 +18,18 @@ pub(crate) struct CodegenRequest {
     pub pack_dir: PathBuf,
     /// Root of the SDK module repository the pack generates into.
     pub sdk_path: PathBuf,
-    /// Directory with one OpenAPI 2.0 JSON file per service.
+    /// Directory with one OpenAPI 2.0 JSON file per service. Ignored when
+    /// `spec_file` is set (the spec is staged into `<sdk_path>/spec`).
     pub spec_dir: PathBuf,
-    /// Version tag of the `accelbyte/extend-codegen-cli` image.
-    pub image_version: String,
+    /// A single spec file to stage into `<sdk_path>/spec/<service>.json`
+    /// before generation; `sdk_path` is created when missing.
+    pub spec_file: Option<PathBuf>,
+    /// Service name for `spec_file`; derived from the spec's
+    /// `x-operationId` when absent.
+    pub service: Option<String>,
+    /// Version tag of the `accelbyte/extend-codegen-cli` image. May be
+    /// absent when the pack gets a local `CODEGEN_PATH` through `--var`.
+    pub image_version: Option<String>,
     /// `make` targets to run, in order.
     pub targets: Vec<String>,
     /// Extra `NAME=value` make variables a pack needs (for example the
@@ -62,8 +70,35 @@ pub(crate) struct CodegenPlan {
     pub working_dir: Option<PathBuf>,
     /// Service ids found in the spec directory, sorted.
     pub services: Vec<String>,
+    /// Spec copy to perform after confirmation and before `make` runs.
+    pub staged_spec: Option<StagedSpec>,
     /// Non-blocking findings the user should see before the run.
     pub warnings: Vec<String>,
+}
+
+/// A spec file copied into the SDK checkout before generation.
+#[derive(Debug, Clone)]
+pub(crate) struct StagedSpec {
+    pub from: PathBuf,
+    pub to: PathBuf,
+}
+
+/// Copy the staged spec into place, creating the SDK directories.
+pub(crate) fn stage_spec(staged: &StagedSpec) -> Result<(), CliError> {
+    if staged.from == staged.to {
+        return Ok(());
+    }
+    let fail = |e: std::io::Error| {
+        usage(
+            format!("Cannot stage the spec at {}: {e}", staged.to.display()),
+            "Check that the --out path is writable",
+        )
+    };
+    if let Some(parent) = staged.to.parent() {
+        std::fs::create_dir_all(parent).map_err(fail)?;
+    }
+    std::fs::copy(&staged.from, &staged.to).map_err(fail)?;
+    Ok(())
 }
 
 impl CodegenPlan {
@@ -85,7 +120,22 @@ impl CodegenPlan {
 ///   `SDK_PATH` or the pack directory, because the container mounts only
 ///   those two.
 pub(crate) fn build_plan(request: &CodegenRequest, host: Host) -> Result<CodegenPlan, CliError> {
-    validate_image_version(&request.image_version)?;
+    match request.image_version.as_deref() {
+        Some(version) => validate_image_version(version)?,
+        None => {
+            if !request
+                .extra_vars
+                .iter()
+                .any(|a| a.starts_with("CODEGEN_PATH="))
+            {
+                return Err(usage(
+                    "--image-version is required unless --var CODEGEN_PATH=<command> is given"
+                        .to_string(),
+                    "Pass --image-version 2026.3.0 for the docker image, or --var CODEGEN_PATH=... for a local codegen",
+                ));
+            }
+        }
+    }
     for target in &request.targets {
         validate_target(target)?;
     }
@@ -100,34 +150,68 @@ pub(crate) fn build_plan(request: &CodegenRequest, host: Host) -> Result<Codegen
             "Point --pack-dir at the unzipped template pack",
         ));
     }
-    let sdk_path = existing_dir(&request.sdk_path, "--sdk-path")?;
-    let spec_dir = existing_dir(&request.spec_dir, "--spec-dir")?;
-
-    let services = list_services(&spec_dir)?;
-    if services.is_empty() {
-        return Err(usage(
-            format!("No .json spec files in {}", spec_dir.display()),
-            "Put one OpenAPI 2.0 JSON file per service in the spec directory",
-        ));
-    }
-    if !spec_dir.starts_with(&sdk_path) && !spec_dir.starts_with(&pack_dir) {
-        return Err(usage(
-            format!(
-                "The spec directory {} is outside both the SDK path and the pack directory",
-                spec_dir.display()
-            ),
-            "The codegen container mounts only those two paths; move the specs inside the SDK path",
-        ));
-    }
 
     let mut warnings = Vec::new();
-    if spec_dir != sdk_path.join("spec") {
-        warnings.push(format!(
-            "Some pack Makefiles read specs from {}/spec and ignore --spec-dir; \
-             copy the spec files there if generation reports a missing file",
-            sdk_path.display()
-        ));
-    }
+    let mut extra_vars = request.extra_vars.clone();
+    let (sdk_path, spec_dir, services, staged_spec) = if let Some(file) = &request.spec_file {
+        let from = existing_file(file, "--spec")?;
+        let service = match &request.service {
+            Some(name) => {
+                validate_service(name)?;
+                name.clone()
+            }
+            None => derive_service(&from)?,
+        };
+        let sdk_path = sdk_path_for_staging(&request.sdk_path)?;
+        let spec_dir = sdk_path.join("spec");
+        let to = spec_dir.join(format!("{service}.json"));
+        if let Ok(others) = list_services(&spec_dir) {
+            if others.iter().any(|s| *s != service) {
+                warnings.push(format!(
+                    "{} holds other specs; packs that regenerate every spec in it will \
+                     generate those services too",
+                    spec_dir.display()
+                ));
+            }
+        }
+        if !extra_vars.iter().any(|a| a.starts_with("SERVICE=")) {
+            extra_vars.push(format!("SERVICE={service}"));
+        }
+        (
+            sdk_path,
+            spec_dir,
+            vec![service],
+            Some(StagedSpec { from, to }),
+        )
+    } else {
+        let sdk_path = existing_dir(&request.sdk_path, "--sdk-path")?;
+        let spec_dir = existing_dir(&request.spec_dir, "--spec-dir")?;
+
+        let services = list_services(&spec_dir)?;
+        if services.is_empty() {
+            return Err(usage(
+                format!("No .json spec files in {}", spec_dir.display()),
+                "Put one OpenAPI 2.0 JSON file per service in the spec directory",
+            ));
+        }
+        if !spec_dir.starts_with(&sdk_path) && !spec_dir.starts_with(&pack_dir) {
+            return Err(usage(
+                format!(
+                    "The spec directory {} is outside both the SDK path and the pack directory",
+                    spec_dir.display()
+                ),
+                "The codegen container mounts only those two paths; move the specs inside the SDK path",
+            ));
+        }
+        if spec_dir != sdk_path.join("spec") {
+            warnings.push(format!(
+                "Some pack Makefiles read specs from {}/spec and ignore --spec-dir; \
+                 copy the spec files there if generation reports a missing file",
+                sdk_path.display()
+            ));
+        }
+        (sdk_path, spec_dir, services, None)
+    };
 
     let targets: Vec<String> = if request.targets.is_empty() {
         vec![DEFAULT_TARGET.to_string()]
@@ -139,9 +223,9 @@ pub(crate) fn build_plan(request: &CodegenRequest, host: Host) -> Result<Codegen
         &pack_dir,
         &sdk_path,
         &spec_dir,
-        &request.image_version,
+        request.image_version.as_deref(),
         &targets,
-        &request.extra_vars,
+        &extra_vars,
     )?;
 
     let working_dir = (host == Host::Native).then(|| pack_dir.clone());
@@ -150,8 +234,115 @@ pub(crate) fn build_plan(request: &CodegenRequest, host: Host) -> Result<Codegen
         args,
         working_dir,
         services,
+        staged_spec,
         warnings,
     })
+}
+
+/// Require an existing regular file; return its plain canonical path.
+fn existing_file(path: &Path, flag: &str) -> Result<PathBuf, CliError> {
+    let canonical = path.canonicalize().map_err(|_| {
+        usage(
+            format!("{flag} does not exist: {}", path.display()),
+            "Check the path and try again",
+        )
+    })?;
+    let plain = PathBuf::from(strip_verbatim_prefix(&canonical.display().to_string()));
+    if plain.is_file() {
+        Ok(plain)
+    } else {
+        Err(usage(
+            format!("{flag} is not a file: {}", path.display()),
+            "Point the flag at an OpenAPI 2.0 JSON file",
+        ))
+    }
+}
+
+/// The SDK path for the spec-staging flow: the directory when it exists,
+/// otherwise its absolute form (it is created before `make` runs).
+fn sdk_path_for_staging(path: &Path) -> Result<PathBuf, CliError> {
+    if path.exists() {
+        return existing_dir(path, "--out");
+    }
+    let absolute = std::path::absolute(path).map_err(|e| {
+        usage(
+            format!("Cannot resolve --out {}: {e}", path.display()),
+            "Pass an absolute or valid relative path",
+        )
+    })?;
+    Ok(PathBuf::from(strip_verbatim_prefix(
+        &absolute.display().to_string(),
+    )))
+}
+
+/// A service name safe to use as a file stem and make value.
+fn validate_service(name: &str) -> Result<(), CliError> {
+    let is_valid = !name.is_empty()
+        && name.len() <= 64
+        && !name.starts_with('-')
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'));
+    if is_valid {
+        Ok(())
+    } else {
+        Err(usage(
+            format!("Invalid --service '{name}'"),
+            "Use letters, digits, hyphens and underscores, such as guild",
+        ))
+    }
+}
+
+/// Derive the service name the way the SDK v2 wrappers do: the first
+/// segment of the first public `x-operationId` (at least 5 segments, none
+/// of the first two `internal`), falling back to the file stem.
+fn derive_service(spec_file: &Path) -> Result<String, CliError> {
+    let text = std::fs::read_to_string(spec_file).map_err(|e| {
+        usage(
+            format!("Cannot read --spec {}: {e}", spec_file.display()),
+            "Check the file and its permissions",
+        )
+    })?;
+    let spec: serde_json::Value = serde_json::from_str(&text).map_err(|e| {
+        usage(
+            format!("--spec {} is not valid JSON: {e}", spec_file.display()),
+            "Pass an OpenAPI 2.0 JSON file",
+        )
+    })?;
+    let from_operations = spec
+        .get("paths")
+        .and_then(serde_json::Value::as_object)
+        .into_iter()
+        .flat_map(|paths| paths.values())
+        .filter_map(serde_json::Value::as_object)
+        .flat_map(|item| item.values())
+        .filter_map(|op| op.get("x-operationId").and_then(serde_json::Value::as_str))
+        .find_map(|id| {
+            let parts: Vec<&str> = id.split('/').collect();
+            (parts.len() >= 5 && parts[1] != "internal" && parts[2] != "internal")
+                .then(|| parts[0].to_string())
+        });
+    let name = from_operations.unwrap_or_else(|| {
+        spec_file
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default()
+    });
+    let name = if name == "gametelemetry" {
+        "game-telemetry".to_string()
+    } else {
+        name
+    };
+    validate_service(&name).map_err(|_| {
+        usage(
+            format!(
+                "Cannot derive a valid service name from {}",
+                spec_file.display()
+            ),
+            "Pass --service <name>",
+        )
+    })?;
+    Ok(name)
 }
 
 /// Build the program and arguments that run the pack Makefile.
@@ -163,14 +354,16 @@ pub(crate) fn build_command(
     pack_dir: &Path,
     sdk_path: &Path,
     spec_dir: &Path,
-    image_version: &str,
+    image_version: Option<&str>,
     targets: &[String],
     extra_vars: &[String],
 ) -> Result<(String, Vec<String>), CliError> {
     match host {
         Host::Native => {
             let mut args: Vec<String> = targets.to_vec();
-            args.push(format!("CODEGEN_IMAGE_VERSION={image_version}"));
+            if let Some(version) = image_version {
+                args.push(format!("CODEGEN_IMAGE_VERSION={version}"));
+            }
             args.push(format!("SDK_PATH={}", sdk_path.display()));
             args.push(format!("SPEC_PATH={}", spec_dir.display()));
             args.extend(extra_vars.iter().cloned());
@@ -184,7 +377,9 @@ pub(crate) fn build_command(
                 "make".to_string(),
             ];
             args.extend(targets.iter().cloned());
-            args.push(format!("CODEGEN_IMAGE_VERSION={image_version}"));
+            if let Some(version) = image_version {
+                args.push(format!("CODEGEN_IMAGE_VERSION={version}"));
+            }
             args.push(format!("SDK_PATH={}", wsl_arg(sdk_path)?));
             args.push(format!("SPEC_PATH={}", wsl_arg(spec_dir)?));
             args.extend(extra_vars.iter().cloned());
@@ -378,7 +573,9 @@ mod tests {
             pack_dir: pack,
             sdk_path: sdk,
             spec_dir: spec,
-            image_version: "2026.3.0".to_string(),
+            spec_file: None,
+            service: None,
+            image_version: Some("2026.3.0".to_string()),
             targets: Vec::new(),
             extra_vars: Vec::new(),
         };
@@ -517,9 +714,92 @@ mod tests {
     fn test_build_plan_rejects_bad_image_version() {
         let (_root, mut request) = fixture();
         for bad in ["", "a b", "x;rm", "v1/../2", "a=b"] {
-            request.image_version = bad.to_string();
+            request.image_version = Some(bad.to_string());
             assert!(build_plan(&request, Host::Native).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn test_build_plan_without_image_version_needs_codegen_path() {
+        let (_root, mut request) = fixture();
+        request.image_version = None;
+        let err = build_plan(&request, Host::Native).unwrap_err();
+        assert!(err.to_string().contains("--image-version is required"));
+    }
+
+    #[test]
+    fn test_build_plan_codegen_path_replaces_image_version() {
+        let (_root, mut request) = fixture();
+        request.image_version = None;
+        request.extra_vars = vec!["CODEGEN_PATH=python3 -m x".to_string()];
+        let plan = build_plan(&request, Host::Native).unwrap();
+        assert!(!plan
+            .args
+            .iter()
+            .any(|a| a.starts_with("CODEGEN_IMAGE_VERSION")));
+        assert!(plan.args.contains(&"CODEGEN_PATH=python3 -m x".to_string()));
+    }
+
+    /// Request for the spec-staging flow into a not-yet-existing SDK dir.
+    fn staging_request(spec_body: &str) -> (tempfile::TempDir, CodegenRequest) {
+        let (root, mut request) = fixture();
+        let spec = root.path().join("guildServiceXid.json");
+        std::fs::write(&spec, spec_body).unwrap();
+        request.spec_file = Some(spec);
+        request.sdk_path = root.path().join("out");
+        request.spec_dir = request.sdk_path.join("spec");
+        (root, request)
+    }
+
+    const GUILD_SPEC: &str = r#"{"paths":{"/a":{"get":{"x-operationId":"guild/internal/x/y/z"},
+        "post":{"x-operationId":"guild/public/guild/createOrUpdate/v1"}}}}"#;
+
+    #[test]
+    fn test_build_plan_spec_flow_derives_service_and_stages() {
+        let (_root, request) = staging_request(GUILD_SPEC);
+        let plan = build_plan(&request, Host::Native).unwrap();
+        assert_eq!(plan.services, vec!["guild".to_string()]);
+        let staged = plan.staged_spec.expect("staged");
+        assert!(
+            staged.to.ends_with("out/spec/guild.json")
+                || staged.to.ends_with(r"out\spec\guild.json")
+        );
+        assert!(plan.args.contains(&"SERVICE=guild".to_string()));
+        assert!(!request.sdk_path.exists(), "planning must not write");
+    }
+
+    #[test]
+    fn test_build_plan_spec_flow_explicit_service_wins() {
+        let (_root, mut request) = staging_request(GUILD_SPEC);
+        request.service = Some("custom".to_string());
+        let plan = build_plan(&request, Host::Native).unwrap();
+        assert_eq!(plan.services, vec!["custom".to_string()]);
+        assert!(plan.args.contains(&"SERVICE=custom".to_string()));
+    }
+
+    #[test]
+    fn test_build_plan_spec_flow_falls_back_to_file_stem() {
+        let (_root, request) = staging_request("{}");
+        let plan = build_plan(&request, Host::Native).unwrap();
+        assert_eq!(plan.services, vec!["guildServiceXid".to_string()]);
+    }
+
+    #[test]
+    fn test_build_plan_spec_flow_rejects_invalid_json_and_bad_service() {
+        let (_root, request) = staging_request("not json");
+        assert!(build_plan(&request, Host::Native).is_err());
+        let (_root, mut request) = staging_request("{}");
+        request.service = Some("a b".to_string());
+        assert!(build_plan(&request, Host::Native).is_err());
+    }
+
+    #[test]
+    fn test_stage_spec_copies_and_creates_directories() {
+        let (_root, request) = staging_request(GUILD_SPEC);
+        let plan = build_plan(&request, Host::Native).unwrap();
+        let staged = plan.staged_spec.unwrap();
+        stage_spec(&staged).unwrap();
+        assert_eq!(std::fs::read_to_string(&staged.to).unwrap(), GUILD_SPEC);
     }
 
     #[test]
@@ -538,7 +818,7 @@ mod tests {
             Path::new(r"C:\packs\go"),
             Path::new(r"D:\sdk"),
             Path::new(r"D:\sdk\spec"),
-            "2026.3.0",
+            Some("2026.3.0"),
             &["all".to_string()],
             &["VERSION=2026.3.0".to_string()],
         )
@@ -567,7 +847,7 @@ mod tests {
             Path::new(r"C:\packs\go"),
             Path::new(r"\\server\share\sdk"),
             Path::new(r"C:\spec"),
-            "1",
+            Some("1"),
             &["all".to_string()],
             &[],
         );
@@ -614,6 +894,7 @@ mod tests {
             args: vec!["all".to_string(), "X=1".to_string()],
             working_dir: None,
             services: Vec::new(),
+            staged_spec: None,
             warnings: Vec::new(),
         };
         assert_eq!(plan.command_line(), "make all X=1");
