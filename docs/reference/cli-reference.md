@@ -323,6 +323,7 @@ The CLI SHOULD include auxiliary commands such as:
 - `ags describe`
 - `ags describe workflow` / `ags describe workflow <id>`
 - `ags extend clone-template`
+- `ags extend codegen`
 - `ags extend app-ui setup-env`
 - `ags extend app-ui upload`
 - `ags extend docker-login`
@@ -2084,6 +2085,7 @@ The CLI ships with:
 - `--dry-run`, `--verbose`, `--quiet`, `--no-input`, `--yes`, `--no-color`
 - `ags auth login/logout/status/refresh`
 - `ags extend clone-template` (clone Extend starter templates)
+- `ags extend codegen` (generate an SDK module from an Extend codegen pack)
 - `ags extend app-ui setup-env` (write `.env.local` for an Extend App UI)
 - `ags extend app-ui upload` (build and upload an Extend App UI)
 - `ags extend docker-login` (log in to the Extend app container registry)

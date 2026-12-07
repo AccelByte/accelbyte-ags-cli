@@ -527,6 +527,7 @@ streaming an app's logs, remote debugging, and requesting a security assessment 
 app's endpoints.
 
     ags extend clone-template --help
+    ags extend codegen --help
     ags extend image-upload --help
     ags extend database-tunnel --help
     ags extend logs stream --help

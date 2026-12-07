@@ -15,15 +15,15 @@ pub use super::output_views::{
     AmsEntrypointKind, AmsUploadOutput, AmsUploadPlan, AmsUploadResult, AmsUploadView, ApiBody,
     ApiOutput, ApiSuccess, AppUiUploadOutput, AuthActionData, AuthActionStatus, AuthOutput,
     AuthSource, AuthStatusData, AuthTokenData, AuthTokenSource, AuthView, BinaryWrittenDestination,
-    BinaryWrittenOutput, CloneTemplateOutput, CommandIntent, CompletionsOutput, ConfigOutput,
-    ConfigView, DescribeOutput, ExecutionTrace, FieldEntry, InstallMethod, LogoutAllData,
-    LogoutData, OperationWarning, Presence, ProfileOutput, ProfileShowData, ProfileSummary,
-    ProfileView, RefreshMode, RefreshSpecsOutput, RequestTrace, ResolutionTrace, ResponseTrace,
-    Section, SecurityAssessmentRequestOutput, SecurityAssessmentResultOutput, SetupEnvOutput,
-    SetupEnvStatus, SkeletonOutput, TokenState, UpdateInstallAction, UpdateInstallOutput,
-    UpdateOutput, UpdateSecretOutput, UpdateVarOutput, VersionOutput, WorkflowAddOutput,
-    WorkflowCompletionView, WorkflowOutputItem, WorkflowOutputProvenance, WorkflowOutputView,
-    WorkflowRemoveOutput, WorkflowTemplateOutput,
+    BinaryWrittenOutput, CloneTemplateOutput, CodegenOutput, CommandIntent, CompletionsOutput,
+    ConfigOutput, ConfigView, DescribeOutput, ExecutionTrace, FieldEntry, InstallMethod,
+    LogoutAllData, LogoutData, OperationWarning, Presence, ProfileOutput, ProfileShowData,
+    ProfileSummary, ProfileView, RefreshMode, RefreshSpecsOutput, RequestTrace, ResolutionTrace,
+    ResponseTrace, Section, SecurityAssessmentRequestOutput, SecurityAssessmentResultOutput,
+    SetupEnvOutput, SetupEnvStatus, SkeletonOutput, TokenState, UpdateInstallAction,
+    UpdateInstallOutput, UpdateOutput, UpdateSecretOutput, UpdateVarOutput, VersionOutput,
+    WorkflowAddOutput, WorkflowCompletionView, WorkflowOutputItem, WorkflowOutputProvenance,
+    WorkflowOutputView, WorkflowRemoveOutput, WorkflowTemplateOutput,
 };
 
 /// Top-level output produced by any command before rendering.
@@ -95,6 +95,8 @@ pub enum CommandOutput {
     RefreshSpecs(RefreshSpecsOutput),
     /// Output from `ags extend clone-template`
     CloneTemplate(CloneTemplateOutput),
+    /// Output from `ags extend codegen`
+    Codegen(CodegenOutput),
     /// Output from `ags extend app-ui setup-env`
     SetupEnv(SetupEnvOutput),
     /// Output from `ags extend app-ui upload`

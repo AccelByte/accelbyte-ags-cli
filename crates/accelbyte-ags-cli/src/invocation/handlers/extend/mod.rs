@@ -9,6 +9,7 @@
 pub(crate) mod app_lifecycle;
 pub(crate) mod app_ui;
 pub(crate) mod clone_template;
+pub(crate) mod codegen;
 pub(crate) mod csm_error;
 pub(crate) mod image_upload;
 pub(crate) mod logs;
@@ -43,6 +44,9 @@ pub(crate) async fn handle_extend(
         Ok(matches) => match matches.subcommand() {
             Some(("clone-template", sub)) => {
                 clone_template::handle_clone_template(sub, flags, frontend)
+            }
+            Some(("codegen", sub)) => {
+                codegen::handle_codegen(sub, flags, frontend, frontend_context)
             }
             Some(("app-ui", sub)) => app_ui::handle_app_ui(sub, flags, frontend).await,
             Some(("database-tunnel", sub)) => tunnel::handle_tunnel(sub, flags, frontend).await,

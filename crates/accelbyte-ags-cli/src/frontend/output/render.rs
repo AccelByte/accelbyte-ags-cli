@@ -147,6 +147,20 @@ pub(crate) fn render_output(
                 )
             }
         },
+        CommandOutput::Codegen(codegen_output) => match format {
+            RenderFormat::Human => {
+                crate::frontend::output::human::commands::codegen::render_codegen_output(
+                    codegen_output,
+                    options,
+                )
+            }
+            RenderFormat::Json => {
+                crate::frontend::output::json::commands::codegen::render_codegen_output(
+                    codegen_output,
+                    options,
+                )
+            }
+        },
         CommandOutput::SetupEnv(setup_env_output) => match format {
             RenderFormat::Human => {
                 crate::frontend::output::human::commands::setup_env::render_setup_env_output(

@@ -572,6 +572,7 @@ pub fn build_extend_command() -> Command {
         .arg_required_else_help(true)
         .subcommand_required(true)
         .subcommand(build_clone_template_subcommand())
+        .subcommand(build_codegen_subcommand())
         .subcommand(build_docker_login_subcommand())
         .subcommand(build_image_upload_subcommand())
         .subcommand(build_tunnel_subcommand())
@@ -638,6 +639,77 @@ fn build_clone_template_subcommand() -> Command {
                 .help("Shallow clone depth (default: 1, 0 for full)")
                 .value_name("n")
                 .value_parser(clap::value_parser!(u32)),
+        )
+}
+
+/// Build the `codegen` subcommand under `extend`.
+fn build_codegen_subcommand() -> Command {
+    let template = "{about-with-newline}\n\
+        {usage-heading}\n  {usage}\n\n\
+        {all-args}{after-help}"
+        .to_string();
+
+    Command::new("codegen")
+        .help_template(template)
+        .about("Generate an SDK module for an Extend custom service")
+        .long_about(
+            "Generate an SDK module for an Extend custom service.\n\n\
+             Runs the Makefile of an Extend codegen template pack against the\n\
+             OpenAPI 2.0 JSON files of your services. Needs make and docker; on\n\
+             Windows the Makefile runs through WSL, so make and docker must be\n\
+             available inside WSL.\n\n\
+             The SDK path must be an existing checkout of the language's modular\n\
+             SDK. The run adds files to it and modifies some existing ones, so\n\
+             start from a clean git tree.",
+        )
+        .after_help(
+            "Example:\n  \
+             ags extend codegen --pack-dir ./go-pack --sdk-path ./accelbyte-go-modular-sdk \\\n    \
+             --image-version 2026.3.0\n\n\
+             Some packs need extra make variables, for example the Python pack:\n  \
+             ags extend codegen ... --var VERSION=2026.3.0",
+        )
+        .disable_help_subcommand(true)
+        .arg(
+            Arg::new("pack-dir")
+                .long("pack-dir")
+                .help("Unzipped template pack directory that contains the Makefile")
+                .value_name("path")
+                .required(true),
+        )
+        .arg(
+            Arg::new("sdk-path")
+                .long("sdk-path")
+                .help("Root of the SDK module checkout to generate into")
+                .value_name("path")
+                .required(true),
+        )
+        .arg(
+            Arg::new("spec-dir")
+                .long("spec-dir")
+                .help("Directory with one OpenAPI 2.0 JSON file per service (default: <sdk-path>/spec)")
+                .value_name("path"),
+        )
+        .arg(
+            Arg::new("image-version")
+                .long("image-version")
+                .help("Version tag of the accelbyte/extend-codegen-cli image")
+                .value_name("version")
+                .required(true),
+        )
+        .arg(
+            Arg::new("target")
+                .long("target")
+                .help("Makefile target to run (repeatable, default: all)")
+                .value_name("name")
+                .action(clap::ArgAction::Append),
+        )
+        .arg(
+            Arg::new("var")
+                .long("var")
+                .help("Extra make variable NAME=value for the pack (repeatable)")
+                .value_name("NAME=value")
+                .action(clap::ArgAction::Append),
         )
 }
 

@@ -309,6 +309,25 @@ pub struct CloneTemplateOutput {
     pub source_path: Option<String>,
 }
 
+/// Outcome of an `extend codegen` run, ready for rendering.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct CodegenOutput {
+    /// The template pack directory whose `Makefile` ran.
+    pub pack_dir: String,
+    /// The SDK checkout the pack generated into.
+    pub sdk_path: String,
+    /// The directory the service specs were read from.
+    pub spec_dir: String,
+    /// The `accelbyte/extend-codegen-cli` image version used.
+    pub image_version: String,
+    /// The `make` targets that ran, in order.
+    pub targets: Vec<String>,
+    /// The service ids found in the spec directory.
+    pub services: Vec<String>,
+    /// The full command line that ran.
+    pub command: String,
+}
+
 /// Outcome of an `extend update-secret` upsert, ready for rendering.
 ///
 /// Deliberately has NO `value` field: the real CSM `UpdateConfigurationV2Response`

@@ -2,6 +2,7 @@ pub mod ams_upload;
 pub(crate) mod app_ui_upload;
 pub mod auth;
 pub(crate) mod clone_template;
+pub(crate) mod codegen;
 pub(crate) mod completions;
 pub mod config;
 pub mod doctor;

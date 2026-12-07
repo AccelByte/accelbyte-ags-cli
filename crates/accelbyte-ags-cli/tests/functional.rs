@@ -11,6 +11,8 @@ mod app_ui_upload;
 mod auth;
 #[path = "functional/clone_template.rs"]
 mod clone_template;
+#[path = "functional/codegen.rs"]
+mod codegen;
 #[path = "functional/competitive_multiplayer.rs"]
 mod competitive_multiplayer;
 #[path = "functional/competitive_multiplayer_yaml_poc.rs"]
