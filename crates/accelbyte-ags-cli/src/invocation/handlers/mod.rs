@@ -1,9 +1,11 @@
 pub mod completions;
 pub mod config;
+pub mod crash_reporting;
 pub mod describe;
 pub mod doctor;
 pub mod extend;
 pub mod profile;
+pub(crate) mod project_file;
 pub mod refresh_specs;
 pub mod update;
 pub mod update_install;

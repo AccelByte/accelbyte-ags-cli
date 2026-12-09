@@ -1,6 +1,6 @@
 # AGS CLI Reference
 
-Version: 0.5.6  
+Version: 0.5.7  
 Status: Released  
 Scope: Normative product and engineering reference for the AGS CLI
 
@@ -334,6 +334,8 @@ The CLI SHOULD include auxiliary commands such as:
 - `ags extend security-assessment request`
 - `ags extend security-assessment result`
 - `ags extend` migration shortcuts (see 10.5.10 below)
+- `ags crash-reporting crash-url set`
+- `ags crash-reporting crash-url get`
 - `ags doctor`
 - `ags refresh-specs`
 - `ags completions`
@@ -571,7 +573,7 @@ Writes `.env.local` for an Extend App UI. Looks up the named App UI, takes the f
 
 **Template behaviour:** If `.env.example` exists in the project directory, it is used as the template base. Managed keys found in the template are replaced in place; missing keys are appended. If `.env.example` does not exist, the file is built from scratch.
 
-**Write semantics:** The file is written atomically (temp file + rename). Permissions are 0644. Comments, blank lines, and unmanaged keys in an existing `.env.local` (when `--force` is used) or `.env.example` template are preserved.
+**Write semantics:** The file is written atomically (temp file + rename). On Unix a new file gets permissions 0644 and an existing file keeps its own. Comments, blank lines, and unmanaged keys in an existing `.env.local` (when `--force` is used) or `.env.example` template are preserved.
 
 **Skip guard:** If `.env.local` already exists and neither `--force` nor `--yes` is set, the command prints a warning and exits with code 0 (skipped).
 
@@ -1226,6 +1228,65 @@ A server event whose name the command does not handle produces no JSON record. W
 - `--dry-run` — prints the request the first connection would send and exits without opening a connection. In JSON mode, emits a single `dry_run` record.
 
 **Exit codes:** 0 on clean shutdown (Ctrl-C), clean `stream-end`, clean close without `--follow`, or stdout closed by the downstream reader; 1 for invalid input (missing `--app`, missing `--namespace` from all sources, invalid app or namespace name, `--tail-lines`/`--pods`/`--since-seconds` below 1, or `--output` used) or stdout could not be written; 2 for authentication failure (token expired and could not be refreshed, repeated 401); 3 for a server-sent `error` event, HTTP 400, 403 (permission), 404 (app not found), 429 (rate limit: at most 10 concurrent log streams per namespace; a stream stopped less than a minute ago may still count), or other non-retriable HTTP status; 4 for a first transient connection failure, transport error, idle timeout without `--follow`, reconnect exhaustion, or a line exceeding the size limit.
+
+### 10.5.25 `ags crash-reporting crash-url`
+
+Synopsis:
+
+```text
+ags crash-reporting crash-url set [--project <dir>] [--client-id <id>] [--yes] [--no-input] [--dry-run] [--format json]
+ags crash-reporting crash-url get [--project <dir>] [--format json]
+```
+
+Points an Unreal project's crash reports at AGS crash reporting. The Unreal Crash Report Client sends a crash to the URL in `DataRouterUrl` under `[CrashReportClient]`. `set` writes that line into `<dir>/Config/DefaultEngine.ini`, the same line the AGS SDK's crash reporting module writes when the editor runs with crash reporting on, so a build machine that packages without opening the editor gets the URL too. `get` shows the URL a project has. `crash-url` is a hand-written command group that lives beside the bundled `crash-reporting` service: these commands are local and are not generated from a bundled spec. `ags crash-reporting crash-url ...` runs this group; every other `ags crash-reporting ...` call, including `ags crash-reporting --help` and `ags describe crash-reporting`, is the service.
+
+**Not listed yet.** Until the AGS SDK release that carries crash reporting ships, `crash-url` is left out of `ags describe crash-reporting` and the shell completion tree under `crash-reporting`. It is never listed in the service's own `ags crash-reporting --help`. The commands themselves work: `ags crash-reporting crash-url --help`, `ags crash-reporting crash-url set --help`, `ags crash-reporting crash-url set ...`, `ags crash-reporting crash-url get ...` and `ags describe crash-reporting crash-url [set|get]` all run as described here.
+
+The URL is `<base URL>/adt-core/v1/public/namespaces/<namespace>/crashreport/<client ID>`, with any trailing slash removed from the base URL. Nobody types it: `set` builds it from the project's AGS SDK settings, the values the AGS SDK's crash reporting module reads.
+
+**Inputs: the project's AGS SDK settings.** `set` reads `Namespace`, `ClientId` and `BaseUrl` from the section `[/Script/AccelByteUe4Sdk.AccelByteSettings]` in `<dir>/Config/DefaultEngine.ini`, the same file it writes:
+
+```ini
+[/Script/AccelByteUe4Sdk.AccelByteSettings]
+Namespace=mygame
+ClientId=0f8b2c4d6e8f4a1b9c3d5e7f9a1b3c5d
+BaseUrl=https://demo.accelbyte.io
+```
+
+- Only that section is read, matched by its exact name. The AGS SDK's environment sections (`AccelByteSettingsDev`, `...Cert`, `...Prod`, `...Sandbox`, `...Integration`, `...QA`) are not read, because the AGS SDK's crash reporting module does not read them; nor are platform files such as `Config/Windows/WindowsEngine.ini` or `Saved/Config`.
+- Keys match without regard to case. Each value has its spaces trimmed, one pair of surrounding double quotes removed, and its spaces trimmed again; the base URL also loses one trailing `/`. An empty value counts as missing.
+- A key set more than once in the section (across every copy of the section in the file) stops the command with a usage error naming the key and the file, because the command cannot know which value the engine uses. `ClientId` is the exception when `--client-id` is given: the flag's value replaces every `ClientId` line, so a repeated `ClientId` is not an error.
+- Missing values stop the command with one usage error that names every missing key, in the order `Namespace`, `ClientId`, `BaseUrl`, and writes nothing: `Missing <keys> under [/Script/AccelByteUe4Sdk.AccelByteSettings] in <file>`. The fix line also suggests `--client-id` when `ClientId` is among them.
+- The profile, `AGS_BASE_URL`, `AGS_NAMESPACE` and the profile's namespace are not read. The global `--namespace` flag is refused by `set` and by `get` (exit 1): `set` takes the namespace from the project's AGS SDK settings, and `get` reads only `<dir>/Config/DefaultEngine.ini`.
+
+**Flags**
+
+| Flag | Default | Description |
+|---|---|---|
+| `--project <dir>` | the current folder | The Unreal project folder. It must hold a `.uproject` file; a folder without one, or one that does not exist, stops the command with `No Unreal project found in '<dir>': it has no .uproject file`. A folder that cannot be read for another reason (for example, permission denied) stops the command with `failed to read the project folder '<dir>': <error>` (exit 5). The command never writes outside `<dir>/Config/DefaultEngine.ini`, and never the engine-wide Crash Report Client settings. |
+| `--client-id <id>` | `ClientId` from the AGS SDK settings (`set` only) | The game's AGS IAM client ID, which the Crash Report Client sends in the URL path. Overrides `ClientId`; with it, a missing `ClientId` is not an error. It is not the client the CLI signs in with. |
+
+The client ID and namespace may contain only letters, digits, `.`, `_` and `-`, because the URL is written inside quotes on one INI line. A bad value from the settings is reported against its settings line, as a usage error (exit 1) with a fix line, for example `Namespace under [/Script/AccelByteUe4Sdk.AccelByteSettings] contains invalid characters: 'my/game' (only letters, digits, '.', '-', and '_' are allowed)` with `Fix the Namespace line under [/Script/AccelByteUe4Sdk.AccelByteSettings] in Config/DefaultEngine.ini`; a value that holds `..` reads `Namespace under [/Script/AccelByteUe4Sdk.AccelByteSettings] contains '..': '<value>'`, and `ClientId` is reported the same way. A bad `--client-id` is reported against the flag, without a fix line, for example `--client-id contains invalid characters: '<value>' (only letters, digits, '.', '-', and '_' are allowed)`. The base URL must be an `http` or `https` URL without quotes or spaces.
+
+**No sign-in, no network.** The command reads no token and calls no API, so it works for a profile that has never logged in, and it does not check that the client ID exists.
+
+**How the file is edited.** The file is read as bytes and must be UTF-8 (a UTF-8 byte order mark is fine); a UTF-16 file or bytes that are not UTF-8 stop the command. The first `[CrashReportClient]` section and the first `DataRouterUrl` key in it are matched without regard to case. An existing key is replaced in place; with no key, the line goes directly after the section header; with no section, a blank line (unless the last line is blank), the header and the line are appended. The value is written quoted, `DataRouterUrl="<URL>"`. Every other byte is kept: other lines, their line endings, the byte order mark and the final newline. New lines take CRLF if the file has any CRLF, otherwise LF. The file is written to a temporary file in the same folder and renamed into place; on Unix the file keeps its permissions. A read-only file (for example, one not checked out of source control) stops the command with its path, and nothing is written. The file is read again just before the write: a file that changed after it was read (for example, saved by the editor while the confirmation prompt waited) stops the command with `'<file>' changed after it was read; nothing was written` (exit 1), and the file is left as it is.
+
+**Whose URL is it.** A value is an AGS crash reporting URL when it contains `/adt-core/v1/public/namespaces/` (the current URL shape), or both `/data/public/namespaces/` and `/crashreport` (the older BlackBox shape); this is the AGS SDK crash reporting module's own rule. An AGS crash reporting URL is replaced without a question. Any other URL belongs to another crash backend and is replaced only after you answer `y` at the prompt, or with `--yes`. With `--no-input` (or no terminal) and no `--yes`, the command refuses with a usage error and changes nothing.
+
+**Results.** `set` reports `written`, `unchanged` (the file already holds the URL; nothing is written) or `declined` (you answered anything but `y`; nothing is written). `get` reports the value and its kind: `ags` or `other`. When the project has no URL (no file, no section, or no key), `get` prints two lines on stderr, `No crash upload URL set in this project` and `    File: <file>`, and exits 1.
+
+**Global flag interactions:**
+
+- `--dry-run`: `set` checks every input and reads the file, then prints the file, the current value and the new value on stderr, and writes nothing.
+- `--format json`: `set` prints one object with `file`, `previous` (the old value or `null`), `url` and `status`; `get` prints one object with `file`, `value` (or `null`) and `kind` (`ags`, `other` or `none`). A `get` with kind `none` exits 1 here too, so a script reads the same answer either way.
+- `--yes`: replaces another backend's URL without asking.
+- `--no-input`: never prompts; another backend's URL is refused unless `--yes` is also given.
+- `--namespace`: refused by `set` and `get` with a usage error (exit 1), before the project folder is checked. `set` says `--namespace is not used by crash-reporting crash-url set: the namespace comes from the project's AGS SDK settings`; `get` says `--namespace is not used by crash-reporting crash-url get: it reads only the project's Config/DefaultEngine.ini`.
+
+**Exit codes:** 0 when written or unchanged, and for a `get` that finds a URL; 1 for a `get` that finds no URL, and for invalid input (no `.uproject` file in the project folder, the global `--namespace` given to `set` or `get`, a missing or repeated `Namespace`, `ClientId` or `BaseUrl` in the AGS SDK settings (with `--client-id`, a missing or repeated `ClientId` is not an error), an invalid client ID, namespace or base URL, a file that is not UTF-8, a read-only file, a file that changed after it was read, or another backend's URL under `--no-input` without `--yes`); 2 when the confirmation is declined; 5 when a project folder cannot be read (for a reason other than not existing or not being a folder), or when the file cannot be read or written.
+
+**Packaged builds.** The command edits the project, not a packaged build. Set the project before packaging: the game carries its `[CrashReportClient]` settings into the build.
 
 ### 10.6 Error handling
 
@@ -2093,6 +2154,7 @@ The CLI ships with:
 - `ags extend update-secret` (create or update an Extend app environment secret)
 - `ags extend update-var` (create or update an Extend app environment variable)
 - `ags extend` migration shortcuts (supported entry points forwarding `extend-helper-cli` command names to `ags csm` operations)
+- `ags crash-reporting crash-url set` / `get` (point an Unreal project's crash reports at AGS crash reporting, or show where they go)
 - `ags doctor`, `ags refresh-specs`, `ags completions`, `ags version`
 
 ## 23. Open implementation notes

@@ -99,7 +99,7 @@ impl crate::runtime::Runtime {
         &mut self,
         request: &CommandRequest,
     ) -> Result<ags_protocol::result::CommandPreview, RuntimeError> {
-        use crate::runtime::dispatch::requires_confirmation;
+        use crate::runtime::dispatch::operation_requires_confirmation;
         use ags_protocol::result::CommandPreview;
 
         let (_resource_name, operation, _) = self.find_operation(request)?;
@@ -117,7 +117,8 @@ impl crate::runtime::Runtime {
         let url = self.build_request_url(&path);
 
         let http_method = operation.http_method;
-        let confirmation_required = requires_confirmation(http_method, &operation.name);
+        let confirmation_required =
+            operation_requires_confirmation(http_method, &operation.name, operation.id.as_str());
 
         Ok(CommandPreview {
             service: request.service.clone(),

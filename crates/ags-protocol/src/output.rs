@@ -16,10 +16,11 @@ pub use super::output_views::{
     ApiOutput, ApiSuccess, AppUiUploadOutput, AuthActionData, AuthActionStatus, AuthOutput,
     AuthSource, AuthStatusData, AuthTokenData, AuthTokenSource, AuthView, BinaryWrittenDestination,
     BinaryWrittenOutput, CloneTemplateOutput, CommandIntent, CompletionsOutput, ConfigOutput,
-    ConfigView, DescribeOutput, ExecutionTrace, FieldEntry, InstallMethod, LogoutAllData,
-    LogoutData, OperationWarning, Presence, ProfileOutput, ProfileShowData, ProfileSummary,
-    ProfileView, RefreshMode, RefreshSpecsOutput, RequestTrace, ResolutionTrace, ResponseTrace,
-    Section, SecurityAssessmentRequestOutput, SecurityAssessmentResultOutput, SetupEnvOutput,
+    ConfigView, CrashUrlGetOutput, CrashUrlKind, CrashUrlOutput, CrashUrlSetOutput, CrashUrlStatus,
+    DescribeOutput, ExecutionTrace, FieldEntry, InstallMethod, LogoutAllData, LogoutData,
+    OperationWarning, Presence, ProfileOutput, ProfileShowData, ProfileSummary, ProfileView,
+    RefreshMode, RefreshSpecsOutput, RequestTrace, ResolutionTrace, ResponseTrace, Section,
+    SecurityAssessmentRequestOutput, SecurityAssessmentResultOutput, SetupEnvOutput,
     SetupEnvStatus, SkeletonOutput, TokenState, UpdateInstallAction, UpdateInstallOutput,
     UpdateOutput, UpdateSecretOutput, UpdateVarOutput, VersionOutput, WorkflowAddOutput,
     WorkflowCompletionView, WorkflowOutputItem, WorkflowOutputProvenance, WorkflowOutputView,
@@ -97,6 +98,8 @@ pub enum CommandOutput {
     CloneTemplate(CloneTemplateOutput),
     /// Output from `ags extend app-ui setup-env`
     SetupEnv(SetupEnvOutput),
+    /// Output from `ags crash-reporting crash-url set` and `ags crash-reporting crash-url get`
+    CrashUrl(CrashUrlOutput),
     /// Output from `ags extend app-ui upload`
     AppUiUpload(AppUiUploadOutput),
     /// Output from `ags extend update-var`

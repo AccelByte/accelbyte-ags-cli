@@ -2,6 +2,27 @@
 
 use ags_protocol::catalogue::HttpMethod;
 
+/// Operations that are irreversible but whose method and name carry no risky
+/// keyword, so [`requires_confirmation`] cannot see them. Matched on the
+/// spec's stable `x-operationId`.
+const ALWAYS_CONFIRM_OPERATION_IDS: &[&str] = &[
+    // Queues a bulk delete of every session in a time window, with its
+    // crashes, profiler data and files. The spec has no cancel route.
+    "crash-reporting/admin/data-deletions/v1/create",
+];
+
+/// Decide whether an operation needs a confirmation prompt: the method and
+/// name rules of [`requires_confirmation`], plus the operations listed in
+/// `ALWAYS_CONFIRM_OPERATION_IDS`.
+pub(crate) fn operation_requires_confirmation(
+    http_method: HttpMethod,
+    operation_name: &str,
+    operation_id: &str,
+) -> bool {
+    ALWAYS_CONFIRM_OPERATION_IDS.contains(&operation_id)
+        || requires_confirmation(http_method, operation_name)
+}
+
 /// Decide whether a command needs an explicit confirmation prompt.
 ///
 /// DELETE always confirms; POST/PUT/PATCH confirm only when the operation name
@@ -66,6 +87,28 @@ mod tests {
         assert!(!requires_confirmation(
             HttpMethod::Post,
             "register-resource"
+        ));
+    }
+
+    /// A POST named `create` is irreversible when its operation ID is listed
+    #[test]
+    fn test_listed_operation_id_confirms_despite_plain_name() {
+        let id = "crash-reporting/admin/data-deletions/v1/create";
+        assert!(!requires_confirmation(HttpMethod::Post, "create"));
+        assert!(operation_requires_confirmation(
+            HttpMethod::Post,
+            "create",
+            id
+        ));
+        assert!(!operation_requires_confirmation(
+            HttpMethod::Post,
+            "create",
+            "crash-reporting/admin/other/v1/create"
+        ));
+        assert!(operation_requires_confirmation(
+            HttpMethod::Delete,
+            "x",
+            "any/id"
         ));
     }
 

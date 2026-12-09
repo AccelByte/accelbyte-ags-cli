@@ -282,6 +282,67 @@ pub struct SetupEnvOutput {
     pub env_path: String,
 }
 
+/// What `crash-reporting crash-url set` did with the project's file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CrashUrlStatus {
+    /// The crash URL was written to the file.
+    Written,
+    /// The file already held the crash URL, so nothing was written.
+    Unchanged,
+    /// The user declined to replace another backend's URL, so nothing was written.
+    Declined,
+}
+
+/// Whose crash backend a project's crash URL points at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CrashUrlKind {
+    /// An AGS crash reporting URL, in the current shape or the older BlackBox shape.
+    Ags,
+    /// A URL for another crash backend.
+    Other,
+    /// The project has no crash URL.
+    None,
+}
+
+/// Outcome of a `crash-reporting crash-url set` invocation, ready for rendering.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct CrashUrlSetOutput {
+    /// The project's `Config/DefaultEngine.ini`.
+    pub file: String,
+    /// The crash URL the file held before the command ran, if any.
+    pub previous: Option<String>,
+    /// The AGS crash reporting URL the command set, or would have set.
+    pub url: String,
+    /// What the command did with the file.
+    pub status: CrashUrlStatus,
+}
+
+/// Outcome of a `crash-reporting crash-url get` invocation, ready for rendering.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub struct CrashUrlGetOutput {
+    /// The project's `Config/DefaultEngine.ini`.
+    pub file: String,
+    /// The crash URL the file holds, if any.
+    pub value: Option<String>,
+    /// Whose crash backend the value points at.
+    pub kind: CrashUrlKind,
+}
+
+/// Outcome of a `crash-reporting crash-url` subcommand. Serialises as the inner
+/// struct alone, so each subcommand's JSON carries only its own fields.
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(untagged)]
+pub enum CrashUrlOutput {
+    /// `crash-reporting crash-url set`.
+    Set(CrashUrlSetOutput),
+    /// `crash-reporting crash-url get`.
+    Get(CrashUrlGetOutput),
+}
+
 /// Outcome of an `app-ui upload` invocation, ready for rendering.
 ///
 /// Carries the CSM API response body so `--format json` can surface it

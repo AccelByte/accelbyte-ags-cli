@@ -1,5 +1,5 @@
 use crate::errors::CliError;
-use crate::invocation::{flags, routes};
+use crate::invocation::{builder, flags, routes};
 
 /// Parse and validate the raw `--page-limit` flag into `flags.page_limit`.
 /// Shared by every self-owned execution path (`workflow run`, service, the
@@ -77,6 +77,15 @@ pub(crate) fn classify_root(remaining: &[String]) -> RootDispatch {
             // dispatches them via `handle_extend`.
             _ => {}
         }
+    }
+    // `crash-reporting crash-url` is the hand-written group that lives beside
+    // the bundled crash-reporting service. It is intercepted here, like
+    // `extend docker-login`, so the builtin route runs it; every other
+    // `crash-reporting` call falls through to `Service`.
+    if remaining.first().map(String::as_str) == Some(builder::CRASH_REPORTING_SERVICE)
+        && remaining.get(1).map(String::as_str) == Some(builder::CRASH_URL_GROUP)
+    {
+        return RootDispatch::Builtin;
     }
     let Some(first) = remaining.first() else {
         return RootDispatch::Builtin;
@@ -161,6 +170,40 @@ mod classify_root_tests {
             classify_root(&remaining(&["workflow"])),
             RootDispatch::Builtin
         ));
+    }
+
+    #[test]
+    fn test_classify_root_crash_reporting_crash_url_is_builtin() {
+        // The hand-written `crash-url` group lives beside the bundled
+        // crash-reporting service, so only this two-token prefix goes to
+        // the builtin route.
+        for tokens in [
+            vec!["crash-reporting", "crash-url"],
+            vec!["crash-reporting", "crash-url", "--help"],
+            vec!["crash-reporting", "crash-url", "set", "--project", "."],
+            vec!["crash-reporting", "crash-url", "get"],
+        ] {
+            assert!(
+                matches!(classify_root(&remaining(&tokens)), RootDispatch::Builtin),
+                "'{tokens:?}' must classify as Builtin"
+            );
+        }
+    }
+
+    #[test]
+    fn test_classify_root_other_crash_reporting_calls_are_service() {
+        // Everything else under `crash-reporting` is the bundled service.
+        for tokens in [
+            vec!["crash-reporting"],
+            vec!["crash-reporting", "--help"],
+            vec!["crash-reporting", "crashes", "list"],
+            vec!["crash-reporting", "settings", "get", "--namespace", "x"],
+        ] {
+            assert!(
+                matches!(classify_root(&remaining(&tokens)), RootDispatch::Service),
+                "'{tokens:?}' must classify as Service"
+            );
+        }
     }
 
     #[test]

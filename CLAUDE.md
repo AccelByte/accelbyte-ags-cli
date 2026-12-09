@@ -165,6 +165,13 @@ crates/accelbyte-ags-cli/
 │   │   └── handlers/            # Leaf handlers invoked by the routes
 │   │       ├── completions.rs   # `ags completions` dispatch
 │   │       ├── config.rs        # Config get/set/unset dispatch
+│   │       ├── crash_reporting/ # `ags crash-reporting crash-url`: hand-written AGS crash reporting tooling, local only (no sign-in, no API call)
+│   │       │   ├── mod.rs       # Route `ags crash-reporting crash-url <subcommand>` (the rest of `crash-reporting` is the bundled service)
+│   │       │   └── crash_url/   # `ags crash-reporting crash-url set|get`: DataRouterUrl in an Unreal project's Config/DefaultEngine.ini
+│   │       │       ├── mod.rs   # Handlers: inputs, dry-run preview, confirmation for another backend's URL, write, render
+│   │       │       ├── ini.rs   # Byte-preserving [CrashReportClient] edit: section/key lookup, line endings, BOM, UTF-8 check
+│   │       │       ├── sdk_settings.rs # Namespace, ClientId, BaseUrl from the project's AGS SDK settings section; --client-id override
+│   │       │       └── url.rs   # Crash URL format, input checks, and the AGS-or-other ownership rule
 │   │       ├── describe/        # `ags describe` — machine-readable introspection
 │   │       ├── doctor.rs        # Diagnostic check dispatch
 │   │       ├── extend/          # `ags extend` subcommands: clone-template, app-ui, logs, update-var, update-secret, security-assessment, migration shortcuts
@@ -216,6 +223,7 @@ crates/accelbyte-ags-cli/
 │   │       │   ├── service_shims.rs # Migration shortcut registration table, Clap tree builder, and --wait flag parse/strip + WaitSpec wiring
 │   │       │   └── session_log.rs   # Shared session event log for tunnel/remote-debug (lifecycle + connection events + tracing bridge for verbose proxy-client output)
 │   │       ├── profile.rs       # Profile CRUD dispatch
+│   │       ├── project_file.rs  # Atomic temp-file-and-rename write for files in a user's project (setup-env, crash-reporting crash-url)
 │   │       ├── refresh_specs.rs # `ags refresh-specs` subcommand dispatch
 │   │       ├── update.rs        # `ags update` release check dispatch
 │   │       ├── update_install.rs # install steps of update --install: preserve, download, run installer, verify, restore

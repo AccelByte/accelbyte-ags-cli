@@ -52,6 +52,9 @@ pub(crate) fn handle_describe(
         (Some("extend"), None, _) => Ok(describe_extend()),
         (Some("extend"), Some(sub), None) => describe_extend_command(sub),
         (Some("extend"), Some(sub), Some(extra)) => describe_extend_subgroup_entry(sub, extra),
+        (Some(builder::CRASH_REPORTING_SERVICE), Some(builder::CRASH_URL_GROUP), command) => {
+            describe_crash_url(command)
+        }
         (Some("workflow"), None, _) => Ok(describe_workflow_catalogue()),
         (Some("workflow"), Some(id), None) => describe_workflow_detail(id),
         (Some("workflow"), Some(id), Some(extra)) => Err(invalid_workflow_path_error(id, extra)),
@@ -165,6 +168,10 @@ fn describe_service(service_arg: &str) -> Outcome {
             alias_of: None,
         });
     }
+    children.extend(listed_crash_url_child(
+        display,
+        builder::LIST_CRASH_REPORTING_COMMANDS,
+    ));
     children.sort_by(|a, b| a.name.cmp(&b.name));
 
     Ok(envelope::to_value(&envelope::DescribeEnvelope {
@@ -807,7 +814,101 @@ fn invalid_extend_path_error(sub: &str, extra: &str) -> Value {
     })
 }
 
+/// The hand-written `crash-url` child of the `crash-reporting` service
+/// envelope, present only when `list` is on and `display` is that service.
+fn listed_crash_url_child(display: &str, list: bool) -> Option<envelope::CatalogueChild> {
+    (list && display == builder::CRASH_REPORTING_SERVICE).then(|| envelope::CatalogueChild {
+        node_type: "command-group",
+        name: builder::CRASH_URL_GROUP.to_string(),
+        path: vec![display.to_string(), builder::CRASH_URL_GROUP.to_string()],
+        summary: about_text(&builder::build_crash_url_subcommand()),
+        alias_of: None,
+    })
+}
+
+/// `describe crash-reporting crash-url [command]`: the hand-written
+/// `crash-url` group that lives beside the bundled crash-reporting service.
+///
+/// Every level is derived from the clap command that parses
+/// `ags crash-reporting crash-url`, so a new `crash-url` command needs no
+/// edit here. The group is a `command-group` catalogue; a leaf is a
+/// `command` envelope with no children.
+fn describe_crash_url(command: Option<&str>) -> Outcome {
+    let group = builder::build_crash_url_subcommand();
+    let mut path = vec![
+        builder::CRASH_REPORTING_SERVICE.to_string(),
+        builder::CRASH_URL_GROUP.to_string(),
+    ];
+    let Some(name) = command else {
+        return Ok(describe_command_node(&group, path));
+    };
+    let candidates: Vec<&str> = group
+        .get_subcommands()
+        .filter(|sub| !sub.is_hide_set())
+        .map(|sub| sub.get_name())
+        .collect();
+    let parent = path.join(" ");
+    path.push(name.to_string());
+    let leaf = group
+        .get_subcommands()
+        .find(|sub| !sub.is_hide_set() && sub.get_name() == name);
+    match leaf {
+        Some(leaf) => Ok(describe_command_node(leaf, path)),
+        None => Err(error_envelope(
+            path,
+            "unknown_command",
+            format!("Unknown command '{name}' under '{parent}'"),
+            envelope::find_suggestions(name, &candidates),
+        )),
+    }
+}
+
+/// The describe envelope for one node of a hand-written command tree.
+fn describe_command_node(node: &clap::Command, path: Vec<String>) -> Value {
+    let children: Vec<envelope::CatalogueChild> = node
+        .get_subcommands()
+        .filter(|sub| !sub.is_hide_set())
+        .map(|sub| envelope::CatalogueChild {
+            node_type: "command",
+            name: sub.get_name().to_string(),
+            path: path
+                .iter()
+                .cloned()
+                .chain(std::iter::once(sub.get_name().to_string()))
+                .collect(),
+            summary: about_text(sub),
+            alias_of: None,
+        })
+        .collect();
+    let (kind, node_type) = if children.is_empty() {
+        (envelope::DescribeKind::Command, "command")
+    } else {
+        (envelope::DescribeKind::Catalogue, "command-group")
+    };
+    envelope::to_value(&envelope::DescribeEnvelope {
+        schema_version: "1",
+        kind,
+        path,
+        generated_by: envelope::generator_info(),
+        data: envelope::CatalogueData {
+            node_type,
+            name: node.get_name().to_string(),
+            summary: about_text(node),
+            children,
+            alias_of: None,
+        },
+    })
+}
+
 // ── Helpers ──
+
+/// A clap command's one-line `about` text, or empty when it has none.
+fn about_text(command: &clap::Command) -> String {
+    command
+        .get_about()
+        .map(|about| about.to_string())
+        .unwrap_or_default()
+}
 
 /// Resolve a user-supplied service name (display or internal) to its internal id, or build an unknown-service error envelope.
 ///
@@ -938,6 +1039,117 @@ mod tests {
                 .any(|c| c["name"] == "extend" && c["node_type"] == "command-group"),
             "root catalogue must list an extend node"
         );
+    }
+
+    #[test]
+    fn test_describe_root_lists_crash_reporting_once_as_the_service() {
+        // The hand-written `crash-url` group lives under the bundled
+        // crash-reporting service, never as a second root child.
+        let v = describe_root();
+        let crash_reporting: Vec<&Value> = v["data"]["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|c| c["name"] == "crash-reporting")
+            .collect();
+        assert_eq!(crash_reporting.len(), 1, "{crash_reporting:?}");
+        assert_eq!(crash_reporting[0]["node_type"], "service");
+        assert_eq!(
+            crash_reporting[0]["path"],
+            serde_json::json!(["crash-reporting"])
+        );
+    }
+
+    #[test]
+    fn test_describe_crash_reporting_service_lists_crash_url_only_when_turned_on() {
+        let v = describe_service("crash-reporting").unwrap();
+        assert_eq!(v["data"]["node_type"], "service");
+        let crash_url = v["data"]["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["name"] == "crash-url")
+            .cloned();
+        let expected = builder::LIST_CRASH_REPORTING_COMMANDS.then(|| {
+            serde_json::json!({
+                "node_type": "command-group",
+                "name": "crash-url",
+                "path": ["crash-reporting", "crash-url"],
+                "summary": "Set or show the crash report URL of an Unreal project",
+            })
+        });
+        assert_eq!(crash_url, expected);
+    }
+
+    #[test]
+    fn test_listed_crash_url_child_only_for_crash_reporting_when_on() {
+        let child = listed_crash_url_child("crash-reporting", true)
+            .map(|c| serde_json::to_value(c).unwrap());
+        assert_eq!(
+            child,
+            Some(serde_json::json!({
+                "node_type": "command-group",
+                "name": "crash-url",
+                "path": ["crash-reporting", "crash-url"],
+                "summary": "Set or show the crash report URL of an Unreal project",
+            }))
+        );
+        assert!(listed_crash_url_child("crash-reporting", false).is_none());
+        assert!(listed_crash_url_child("iam", true).is_none());
+    }
+
+    #[test]
+    fn test_describe_crash_reporting_crash_url_lists_set_and_get() {
+        let v = describe_crash_url(None).unwrap();
+        assert_eq!(v["kind"], "catalogue");
+        assert_eq!(v["data"]["node_type"], "command-group");
+        assert_eq!(v["data"]["name"], "crash-url");
+        assert_eq!(
+            v["data"]["children"],
+            serde_json::json!([
+                {
+                    "node_type": "command",
+                    "name": "set",
+                    "path": ["crash-reporting", "crash-url", "set"],
+                    "summary": "Send an Unreal project's crash reports to AGS crash reporting",
+                },
+                {
+                    "node_type": "command",
+                    "name": "get",
+                    "path": ["crash-reporting", "crash-url", "get"],
+                    "summary": "Show an Unreal project's crash report URL",
+                },
+            ])
+        );
+    }
+
+    #[test]
+    fn test_describe_crash_reporting_crash_url_set_is_a_command_leaf() {
+        let v = describe_crash_url(Some("set")).unwrap();
+        assert_eq!(v["kind"], "command");
+        assert_eq!(
+            v["path"],
+            serde_json::json!(["crash-reporting", "crash-url", "set"])
+        );
+        assert_eq!(v["data"]["node_type"], "command");
+        assert_eq!(v["data"]["name"], "set");
+        assert_eq!(v["data"]["children"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn test_describe_crash_reporting_unknown_command_suggests_siblings() {
+        let v = describe_crash_url(Some("unset")).unwrap_err();
+        assert_eq!(v["kind"], "error");
+        assert_eq!(v["data"]["code"], "unknown_command");
+        assert_eq!(
+            v["path"],
+            serde_json::json!(["crash-reporting", "crash-url", "unset"])
+        );
+        assert_eq!(
+            v["data"]["message"],
+            "Unknown command 'unset' under 'crash-reporting crash-url'"
+        );
+        assert_eq!(v["data"]["suggestions"], serde_json::json!(["set"]));
     }
 
     #[test]

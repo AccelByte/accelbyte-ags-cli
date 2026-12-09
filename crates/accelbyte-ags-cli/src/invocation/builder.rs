@@ -160,10 +160,25 @@ pub fn build_full_command() -> Command {
                 Command::new(display.to_string()).about(desc).hide(true)
             }
         };
-        root = root.subcommand(service_command);
+        root = root.subcommand(list_crash_url_under(
+            service_command,
+            LIST_CRASH_REPORTING_COMMANDS,
+        ));
     }
 
     root
+}
+
+/// Add the hand-written `crash-url` group under the `crash-reporting`
+/// service command when `list` is on; any other command, or `list` off,
+/// comes back unchanged. The group goes under the service, never beside it:
+/// clap panics on two root commands with one name.
+fn list_crash_url_under(service_command: Command, list: bool) -> Command {
+    if list && service_command.get_name() == CRASH_REPORTING_SERVICE {
+        service_command.subcommand(build_crash_url_subcommand())
+    } else {
+        service_command
+    }
 }
 
 /// Build a service command with resource subcommands.
@@ -1513,6 +1528,121 @@ fn build_logs_stream_subcommand() -> Command {
         )
 }
 
+/// Whether the hand-written `crash-url` group is listed under the
+/// `crash-reporting` service: in `ags describe crash-reporting` and in the
+/// shell completion tree.
+///
+/// Off until the AGS SDK release that carries crash reporting ships; turn it
+/// on then. `ags crash-reporting crash-url ...` and its `--help` work either
+/// way, because the router sends `crash-reporting crash-url` to the
+/// hand-written group before the service sees it. The service's own
+/// `ags crash-reporting --help` does not list `crash-url` either way.
+pub const LIST_CRASH_REPORTING_COMMANDS: bool = false;
+
+/// The bundled service the hand-written `crash-url` group lives beside.
+pub const CRASH_REPORTING_SERVICE: &str = "crash-reporting";
+
+/// The hand-written group under `crash-reporting`, run by the builtin route.
+pub const CRASH_URL_GROUP: &str = "crash-url";
+
+/// Build the clap tree that parses `ags crash-reporting crash-url ...`.
+///
+/// The `crash-reporting` root here only wraps the hand-written `crash-url`
+/// group, so it carries no help text of its own: the router sends nothing
+/// else here, and `ags crash-reporting` and its `--help` are the bundled
+/// service's.
+pub fn build_crash_reporting_command() -> Command {
+    Command::new(CRASH_REPORTING_SERVICE)
+        .disable_help_subcommand(true)
+        .arg_required_else_help(true)
+        .subcommand_required(true)
+        .subcommand(build_crash_url_subcommand())
+}
+
+/// Build the `crash-url` group under `crash-reporting`.
+pub fn build_crash_url_subcommand() -> Command {
+    Command::new(CRASH_URL_GROUP)
+        .about("Set or show the crash report URL of an Unreal project")
+        .disable_help_subcommand(true)
+        .arg_required_else_help(true)
+        .subcommand_required(true)
+        .subcommand(build_crash_url_set_subcommand())
+        .subcommand(build_crash_url_get_subcommand())
+}
+
+/// Build the `set` subcommand under `crash-reporting crash-url`.
+///
+/// `--project` and `--client-id` are local flags; `--yes`, `--no-input`,
+/// `--dry-run` and `--format` are global flags. The global `--namespace` is
+/// refused: the namespace comes from the project's AGS SDK settings.
+fn build_crash_url_set_subcommand() -> Command {
+    let template = "{about-with-newline}\n\
+        {usage-heading}\n  {usage}\n\n\
+        {all-args}"
+        .to_string();
+
+    Command::new("set")
+        .help_template(template)
+        .about("Send an Unreal project's crash reports to AGS crash reporting")
+        .long_about(
+            "Send an Unreal project's crash reports to AGS crash reporting.\n\n\
+             Writes DataRouterUrl under [CrashReportClient] in the project's\n\
+             Config/DefaultEngine.ini. The URL is built from the base URL, the\n\
+             namespace and the client ID in the project's AGS SDK settings\n\
+             ([/Script/AccelByteUe4Sdk.AccelByteSettings] in Config/DefaultEngine.ini);\n\
+             --client-id overrides the client ID. No sign-in is needed.\n\
+             Every other line of the file is kept as it is.\n\n\
+             An existing AGS crash reporting URL is replaced. A URL for another\n\
+             crash backend is replaced only after you confirm, or with --yes.",
+        )
+        .disable_help_subcommand(true)
+        .arg(project_arg())
+        .arg(
+            Arg::new("client-id")
+                .long("client-id")
+                .help(
+                    "The game's IAM client ID, which crash reports are sent with; \
+                     overrides ClientId in the project's AGS SDK settings",
+                )
+                .value_name("id")
+                .value_parser(clap::builder::NonEmptyStringValueParser::new()),
+        )
+}
+
+/// Build the `get` subcommand under `crash-reporting crash-url`.
+fn build_crash_url_get_subcommand() -> Command {
+    let template = "{about-with-newline}\n\
+        {usage-heading}\n  {usage}\n\n\
+        {all-args}"
+        .to_string();
+
+    Command::new("get")
+        .help_template(template)
+        .about("Show an Unreal project's crash report URL")
+        .long_about(
+            "Show an Unreal project's crash report URL.\n\n\
+             Prints the DataRouterUrl under [CrashReportClient] in the project's\n\
+             Config/DefaultEngine.ini, and whether it points at AGS crash reporting\n\
+             (ags), at another crash backend (other), or is not set (none). When it\n\
+             is not set, the command exits with code 1.",
+        )
+        .disable_help_subcommand(true)
+        .arg(project_arg())
+}
+
+/// The `--project` flag shared by `crash-reporting crash-url set` and `get`; without it
+/// the command uses the current folder.
+fn project_arg() -> Arg {
+    Arg::new("project")
+        .long("project")
+        .help(
+            "The Unreal project folder, the one that holds the .uproject file \
+             (default: the current folder)",
+        )
+        .value_name("dir")
+        .value_parser(clap::builder::NonEmptyStringValueParser::new())
+}
+
 /// Build the hand-written `ags ams upload` command.
 ///
 /// Injected into the generated `ams` service tree by
@@ -2146,6 +2276,104 @@ mod tests {
             "extend subcommand flags shadow global flags:\n{}",
             collisions.join("\n")
         );
+    }
+
+    /// No `crash-reporting` subcommand flag may shadow a global flag: the prescan would
+    /// consume it before clap sees it. Derived from `KNOWN_GLOBAL_FLAGS`.
+    #[test]
+    fn test_crash_reporting_subcommands_do_not_shadow_global_flags() {
+        /// Every long flag in `cmd` and its subcommands, with its command path.
+        fn long_flags(cmd: &Command, path: &str, found: &mut Vec<(String, String)>) {
+            for arg in cmd.get_arguments() {
+                if let Some(long) = arg.get_long() {
+                    found.push((path.to_string(), format!("--{long}")));
+                }
+            }
+            for sub in cmd.get_subcommands() {
+                long_flags(sub, &format!("{path} {}", sub.get_name()), found);
+            }
+        }
+
+        let mut found = Vec::new();
+        long_flags(
+            &build_crash_reporting_command(),
+            "crash-reporting",
+            &mut found,
+        );
+        let set_flags: Vec<&str> = found
+            .iter()
+            .filter(|(path, _)| path == "crash-reporting crash-url set")
+            .map(|(_, flag)| flag.as_str())
+            .collect();
+        assert_eq!(set_flags, ["--project", "--client-id"]);
+
+        let collisions: Vec<String> = found
+            .iter()
+            .filter(|(_, flag)| {
+                crate::invocation::flags::KNOWN_GLOBAL_FLAGS
+                    .iter()
+                    .any(|(global, _)| global == flag)
+            })
+            .map(|(path, flag)| format!("{path}: {flag} shadows a global flag"))
+            .collect();
+        assert!(collisions.is_empty(), "{}", collisions.join("\n"));
+        assert!(
+            build_crash_reporting_command()
+                .get_subcommands()
+                .flat_map(|group| group.get_subcommands())
+                .flat_map(|leaf| leaf.get_arguments())
+                .all(|arg| arg.get_short().is_none()),
+            "crash-reporting flags take no short form"
+        );
+    }
+
+    /// With the switch on, `crash-url` goes under the `crash-reporting`
+    /// service in the completion tree, and the tree still passes clap's own
+    /// checks (a second root command of the same name would make it panic).
+    #[test]
+    fn test_list_crash_url_under_adds_group_to_crash_reporting_service_only() {
+        let mut root = build_full_command();
+        root = root.mut_subcommand(CRASH_REPORTING_SERVICE, |service| {
+            list_crash_url_under(service, true)
+        });
+        root = root.mut_subcommand("iam", |service| list_crash_url_under(service, true));
+
+        let crash_reporting = root.find_subcommand(CRASH_REPORTING_SERVICE).unwrap();
+        assert!(crash_reporting.find_subcommand("crashes").is_some());
+        let crash_url = crash_reporting.find_subcommand(CRASH_URL_GROUP).unwrap();
+        let leaves: Vec<&str> = crash_url.get_subcommands().map(Command::get_name).collect();
+        assert_eq!(leaves, ["set", "get"]);
+        assert!(root
+            .find_subcommand("iam")
+            .unwrap()
+            .find_subcommand(CRASH_URL_GROUP)
+            .is_none());
+        assert_eq!(
+            root.get_subcommands()
+                .filter(|c| c.get_name() == CRASH_REPORTING_SERVICE)
+                .count(),
+            1
+        );
+        root.debug_assert();
+    }
+
+    /// With the switch off, the service command comes back unchanged.
+    #[test]
+    fn test_list_crash_url_under_off_leaves_service_unchanged() {
+        let service = build_full_command()
+            .find_subcommand(CRASH_REPORTING_SERVICE)
+            .unwrap()
+            .clone();
+        let before: Vec<String> = service
+            .get_subcommands()
+            .map(|c| c.get_name().to_string())
+            .collect();
+        let after: Vec<String> = list_crash_url_under(service, false)
+            .get_subcommands()
+            .map(|c| c.get_name().to_string())
+            .collect();
+        assert_eq!(before, after);
+        assert!(!after.iter().any(|name| name == CRASH_URL_GROUP));
     }
 
     /// Every flag in the `extend` command tree that is hidden or whose help

@@ -15,8 +15,8 @@ pub(crate) fn is_builtin_command(first: &str) -> bool {
     first.starts_with('-') // covers --help / -h / unknown leading flags
         || matches!(
             first,
-            "help" | "completions" | "config" | "extend" | "profile" | "describe"
-                | "doctor" | "refresh-specs" | "update" | "version" | "workflow"
+            "help" | "completions" | "config" | "extend" | "profile" | "describe" | "doctor"
+                | "refresh-specs" | "update" | "version" | "workflow"
         )
 }
 
@@ -141,6 +141,9 @@ async fn dispatch(
 /// [`is_builtin_command`]: the two MUST stay in sync — `classify_root` uses
 /// `is_builtin_command` to route here, and any token it admits must have a
 /// matching arm (or hit the unknown-flag / `unreachable!` fallthrough).
+/// The `crash-reporting` arm is the one arm `is_builtin_command` does not
+/// admit: `crash-reporting` names the bundled service, and `classify_root`
+/// sends only the `crash-reporting crash-url` prefix here.
 async fn route(
     flags: &flags::GlobalFlags,
     remaining: &[String],
@@ -187,6 +190,15 @@ async fn route(
     if first == "extend" {
         return handlers::extend::handle_extend(&remaining[1..], flags, frontend, frontend_context)
             .await;
+    }
+
+    if first == builder::CRASH_REPORTING_SERVICE {
+        return handlers::crash_reporting::handle_crash_reporting(
+            &remaining[1..],
+            flags,
+            frontend,
+            frontend_context,
+        );
     }
 
     if first == "refresh-specs" {
@@ -358,6 +370,14 @@ mod run_contract_tests {
         // A bare service token like `iam` is NOT builtin — it routes to
         // `RootDispatch::Service`.
         assert!(!is_builtin_command("iam"));
+    }
+
+    #[test]
+    fn test_is_builtin_command_rejects_crash_reporting_service_name() {
+        // `crash-reporting` names the bundled service; only
+        // `crash-reporting crash-url` reaches the builtin route, and
+        // `classify_root` intercepts that prefix before consulting this.
+        assert!(!is_builtin_command("crash-reporting"));
     }
 
     // ── has_version_flag ──

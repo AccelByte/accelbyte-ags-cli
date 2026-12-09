@@ -1,7 +1,8 @@
 //! Regression guards for user-facing service names in Clap-generated errors.
 //!
-//! Seven services are renamed between their OpenAPI spec id and the CLI
-//! display name (e.g. `cloudsave` → `cloud-save`, `match2` → `matchmaking`).
+//! Some services are renamed between their OpenAPI spec id and the CLI
+//! display name (e.g. `cloudsave` → `cloud-save`, `match2` → `matchmaking`);
+//! `RENAMED_SERVICES` lists them.
 //! Error messages produced by Clap must use the display name — not the
 //! internal id — so users see the same name they typed.
 
@@ -19,6 +20,7 @@ const RENAMED_SERVICES: &[(&str, &str)] = &[
     ("session-history", "sessionhistory"),
     ("game-telemetry", "gametelemetry"),
     ("namespace-config", "config"),
+    ("ams-insights", "amsinsights"),
 ];
 
 /// Matches `internal` only as a whole service name. `config` occurs inside

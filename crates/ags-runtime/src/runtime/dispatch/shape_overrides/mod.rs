@@ -14,6 +14,7 @@
 //! terminal control sequences from every display string. Override authors
 //! do not need to strip individually — the single exit handles it.
 
+mod ams_insights_lists;
 mod security_assessment_endpoints;
 mod security_assessment_list;
 
@@ -35,6 +36,14 @@ struct Override {
 
 /// Every registered override. Add a row here for each new one.
 const OVERRIDES: &[Override] = &[
+    Override {
+        operation_id: ams_insights_lists::CAPTURES_OPERATION_ID,
+        shape: ams_insights_lists::shape_captures,
+    },
+    Override {
+        operation_id: ams_insights_lists::IMAGES_OPERATION_ID,
+        shape: ams_insights_lists::shape_images,
+    },
     Override {
         operation_id: security_assessment_list::OPERATION_ID,
         shape: security_assessment_list::shape,

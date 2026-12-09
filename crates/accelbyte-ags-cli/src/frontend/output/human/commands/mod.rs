@@ -4,6 +4,7 @@ pub mod auth;
 pub mod clone_template;
 pub mod completions;
 pub mod config;
+pub(crate) mod crash_url;
 pub mod doctor;
 pub mod profile;
 pub mod refresh_specs;

@@ -32,10 +32,12 @@ fn test_root_help() {
     Services (API groups):
       achievement         Player achievements, badges, and progression tracking
       ams                 Multiplayer server fleet management and orchestration
+      ams-insights        Memory and CPU analysis of AMS server captures and server images
       basic               User profiles, namespaces, and file uploads
       challenge           Challenge definitions, goals, schedules, and player progression
       chat                Chat messaging, moderation, inbox, and profanity filtering
       cloud-save          Cloud save records for games and players (binary and JSON)
+      crash-reporting     Game crash reports, crash groups, FPS drops, sessions and settings
       csm                 Custom service management, deployments, and container images
       ehs                 Extend helper container image registry credentials and gRPC reflection
       game-telemetry      Game telemetry event ingestion and querying
@@ -154,6 +156,8 @@ fn test_iam_service_help() {
       roles                      Role definitions, permissions, and assignment
       sso                        Single sign-on authentication flows
       sso-credentials            SSO credential and platform login configuration
+      studio-domains             Studio domains and their DNS ownership verification
+      studio-sso-domains         Admin Portal single sign-on settings for verified studio domains
       tags                       User account tag management
       user-mfa                   User multi-factor authentication configuration
       users                      User accounts, profiles, bans, and permissions
@@ -177,6 +181,7 @@ fn test_iam_users_resource_help() {
       ags iam users <METHOD> [OPTIONS]
 
     Methods:
+      accept-platform-invite                  Creates a user account from an invitation and links a platform account
       add-permission                          Adds permissions to the user
       assign-role                             Adds roles to a user's current role assignments.
       ban                                     Bans a user
@@ -189,9 +194,11 @@ fn test_iam_users_resource_help() {
       bulk-update                             Updates users in bulk
       bulk-update-account-type                Updates user account types in bulk.
       check-availability                      Checks whether a user account field value is available
+      check-platform-invite                   Checks the account state of a platform account before studio sign up
       create                                  Creates a new user account
       create-from-invitation                  Creates a user account from an invitation
       create-from-publisher                   Creates a Justice user from a publisher user
+      create-platform-invite                  Creates a game studio invitation from a platform account
       create-test                             Creates test users without sending verification emails
       delete                                  Deletes a user's information
       delete-platform-linking-restriction     Removes a user's platform linking restriction
@@ -219,6 +226,7 @@ fn test_iam_users_resource_help() {
       get-platform-link-status                Checks the link status of a third-party platform token
       get-platform-linking-history            Lists platform link history for a user
       get-platform-web-link                   Generates a third-party platform login URL for web account linking
+      get-platform-web-reauth                 Initiate Platform Web Re-authentication
       get-publisher                           Retrieves the publisher account for a user
       get-state                               Retrieves the state of a user account
       get-user-invitation-history             Retrieves user invitation history for a specific namespace
@@ -241,13 +249,14 @@ fn test_iam_users_resource_help() {
       list-roles                              Lists roles assigned to a user
       list-users-with-accelbyte-account       Lists users with Justice platform accounts
       list-verification-codes                 Retrieves active verification codes for a user
+      process-platform-web-reauth-callback    Platform Web Re-auth Callback
+      process-platform-web-reauth-redirect    Complete Platform Web Re-auth
       remove-permission                       Deletes a permission from a user
       request-password-reset                  Requests a password reset code
       request-password-reset-global           Requests a password reset code
       reset-password                          Resets a user's password
       resolve-web-auth-redirect               Processes the third-party web link callback and returns link status
       revoke-role                             Removes roles from a user
-      revoke-roles                            Removes roles from a user
       revoke-trusted-device                   Removes the trusted device for the current user
       search                                  Searches users in the namespace
       search-platform-linking-history         Searches link history for a platform user ID

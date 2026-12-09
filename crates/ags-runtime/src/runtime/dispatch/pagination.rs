@@ -34,7 +34,25 @@ pub(crate) async fn fetch_all_pages(
 ) -> Result<Value, RuntimeError> {
     let next_cursor = match extract_next_cursor(&initial_response) {
         Some(cursor) => cursor,
-        None => return Ok(initial_response),
+        None => {
+            return match next_offset_envelope(&initial_response, operation) {
+                Some((items_key, next_offset)) => {
+                    follow_next_offset(
+                        client,
+                        resolved_url,
+                        token,
+                        initial_response,
+                        initial_query_params,
+                        page_limit,
+                        sink,
+                        &items_key,
+                        next_offset,
+                    )
+                    .await
+                }
+                None => Ok(initial_response),
+            };
+        }
     };
 
     let strategy = match detect_strategy(operation) {
@@ -46,7 +64,7 @@ pub(crate) async fn fetch_all_pages(
         .cloned()
         .unwrap_or_default();
     let first_page_paging = initial_response.get("paging").cloned().unwrap_or(json!({}));
-    let page_size = page_size_from_query(initial_query_params);
+    let page_size = page_size_from_query(operation, initial_query_params);
 
     paginate_loop(
         client,
@@ -109,7 +127,7 @@ pub(crate) async fn fetch_all_pages_at_path(
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
-    let page_size = options_page_size(initial_query_params);
+    let page_size = options_page_size(operation, initial_query_params);
     let effective_limit = effective_page_limit(page_limit);
     let mut current_cursor = next_cursor;
     let mut pages_fetched: u64 = 1;
@@ -156,11 +174,173 @@ pub(crate) async fn fetch_all_pages_at_path(
     Ok(last_response)
 }
 
+// ── `next_offset` envelopes ──
+
+/// Operations whose list responses page with a top-level `next_offset`, each
+/// with the key of the array that holds its rows. Only these take the
+/// `next_offset` path: it is opted into per operation, like `shape_overrides`,
+/// so a new service whose response happens to have the same shape is not paged
+/// this way by accident, and the rows key is stated, not guessed.
+const NEXT_OFFSET_OPERATIONS: &[(&str, &str)] = &[
+    ("ams-insights/admin/captures/v1/list", "captures"),
+    ("ams-insights/admin/images/v1/list", "images"),
+];
+
+/// Recognize a response that pages with a top-level `next_offset` instead of
+/// `paging.next`, and keeps its rows in one named array, for example
+/// `{"captures": [...], "offset": 0, "limit": 20, "next_offset": 20,
+/// "untrusted": [...]}` (ams-insights `captures list` and `images list`).
+///
+/// Returns the key of the rows array and the next offset, or `None` when the
+/// response is not such a page: an operation not in [`NEXT_OFFSET_OPERATIONS`],
+/// no integer `next_offset`, an operation without an `offset` query parameter,
+/// or no array under the operation's rows key. The rows array may be empty: a
+/// filtered page can come back with no rows and still point at the next one.
+fn next_offset_envelope(response: &Value, operation: &OperationSchema) -> Option<(String, u64)> {
+    let (_, items_key) = NEXT_OFFSET_OPERATIONS
+        .iter()
+        .find(|(operation_id, _)| *operation_id == operation.id.as_str())?;
+    let next_offset = extract_next_offset(response)?;
+    let is_offset_supported = operation
+        .parameters
+        .iter()
+        .any(|p| p.name == "offset" && p.location == ParameterLocation::Query);
+    if !is_offset_supported {
+        return None;
+    }
+    response.get(*items_key)?.as_array()?;
+    Some((items_key.to_string(), next_offset))
+}
+
+/// The top-level `next_offset` of a response, when it is a whole number.
+fn extract_next_offset(response: &Value) -> Option<u64> {
+    response.get("next_offset").and_then(Value::as_u64)
+}
+
+/// Fetch the pages after a `next_offset` first page and merge their rows.
+///
+/// Each request repeats the caller's query with `offset` set to the
+/// `next_offset` the previous page returned, so the server decides where the
+/// next page starts. The result is the last page fetched, with:
+/// - `items_key` holding the rows of every page, in order;
+/// - `offset` set back to the first page's value;
+/// - `untrusted` holding the paths of every page, without repeats;
+/// - `next_offset` only when the page limit stopped the loop with pages left.
+///
+/// A page with no rows does not end the loop: only a missing `next_offset`
+/// does. A `next_offset` that does not move past the page it came from stops
+/// the loop with a message instead of requesting the same page again, and is
+/// not kept, so the output does not offer a next page that cannot be fetched.
+#[allow(clippy::too_many_arguments)]
+async fn follow_next_offset(
+    client: &dyn HttpClient,
+    resolved_url: &str,
+    token: &str,
+    initial_response: Value,
+    base_query: &[(String, String)],
+    page_limit: u64,
+    sink: &mut dyn ProgressSink,
+    items_key: &str,
+    first_next_offset: u64,
+) -> Result<Value, RuntimeError> {
+    let effective_limit = effective_page_limit(page_limit);
+    let first_offset = initial_response.get("offset").cloned();
+    let mut last_offset = initial_response
+        .get("offset")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    let mut all_items: Vec<Value> = initial_response
+        .get(items_key)
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
+    let mut untrusted: Vec<Value> = Vec::new();
+    merge_untrusted(&mut untrusted, &initial_response);
+    let mut next_offset = Some(first_next_offset);
+    let mut pages_fetched: u64 = 1;
+    let mut last_response = initial_response;
+    let mut is_stopped_by_page_limit = false;
+
+    while let Some(offset) = next_offset {
+        if offset <= last_offset {
+            sink.on_event(ProgressEvent::Message {
+                text: format!(
+                    "Stopped paging: the server's next_offset ({offset}) does not move past offset {last_offset}"
+                ),
+            });
+            break;
+        }
+        if pages_fetched >= effective_limit {
+            sink.on_event(ProgressEvent::Message {
+                text: limit_message_text(page_limit, pages_fetched, all_items.len()),
+            });
+            is_stopped_by_page_limit = true;
+            break;
+        }
+        let next_page_number = pages_fetched + 1;
+        sink.on_event(ProgressEvent::Page {
+            current: next_page_number as usize,
+            total: None,
+        });
+
+        let mut query: Vec<(String, String)> = base_query
+            .iter()
+            .filter(|(k, _)| k != "offset")
+            .cloned()
+            .collect();
+        query.push(("offset".to_string(), offset.to_string()));
+        let page_response =
+            fetch_next_page(client, resolved_url, token, &query, next_page_number).await?;
+
+        let page_items = page_response
+            .get(items_key)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        merge_untrusted(&mut untrusted, &page_response);
+        next_offset = extract_next_offset(&page_response);
+        last_offset = offset;
+        last_response = page_response;
+        pages_fetched += 1;
+        all_items.extend(page_items);
+    }
+
+    if let Some(object) = last_response.as_object_mut() {
+        object.insert(items_key.to_string(), Value::Array(all_items));
+        if !is_stopped_by_page_limit {
+            object.remove("next_offset");
+        }
+        if let Some(offset) = first_offset {
+            object.insert("offset".to_string(), offset);
+        }
+        // Written whenever any page had paths, even if the last page left the
+        // key out, so no customer-text marker from an earlier page is lost.
+        if !untrusted.is_empty() || object.get("untrusted").is_some_and(Value::is_array) {
+            object.insert("untrusted".to_string(), Value::Array(untrusted));
+        }
+    }
+    Ok(last_response)
+}
+
+/// Add the `untrusted` paths of one page that `merged` does not hold yet.
+fn merge_untrusted(merged: &mut Vec<Value>, page: &Value) {
+    for path in page
+        .get("untrusted")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if !merged.contains(path) {
+            merged.push(path.clone());
+        }
+    }
+}
+
 /// Page size for an options fetch: prefer an explicit `count` query param (AMS
 /// list endpoints page by `offset` + `count`), else delegate to the shared
 /// `limit`-based detection. Without this a bound small `count` (e.g. `count: 5`)
 /// would still advance the offset by the `limit` default and skip rows.
-fn options_page_size(query: &[(String, String)]) -> u64 {
+fn options_page_size(operation: &OperationSchema, query: &[(String, String)]) -> u64 {
     if let Some(count) = query
         .iter()
         .find(|(k, _)| k == "count")
@@ -168,7 +348,7 @@ fn options_page_size(query: &[(String, String)]) -> u64 {
     {
         return count;
     }
-    page_size_from_query(query)
+    page_size_from_query(operation, query)
 }
 
 // ── Core loop ──
@@ -374,12 +554,24 @@ fn build_next_query(
     query
 }
 
-/// Extract the per-page limit from query params (defaults to 100)
-fn page_size_from_query(query_params: &[(String, String)]) -> u64 {
+/// Extract the per-page limit: the `limit` query param when the request
+/// carries one, else the `default` the spec declares for the operation's
+/// `limit` parameter (the page size the server uses when none is sent), else
+/// 100.
+fn page_size_from_query(operation: &OperationSchema, query_params: &[(String, String)]) -> u64 {
     query_params
         .iter()
         .find(|(k, _)| k == "limit")
         .and_then(|(_, v)| v.parse().ok())
+        .or_else(|| {
+            operation
+                .parameters
+                .iter()
+                .find(|p| p.name == "limit" && p.location == ParameterLocation::Query)
+                .and_then(|p| p.default.as_ref())
+                .and_then(|d| d.as_u64())
+                .filter(|size| *size > 0)
+        })
         .unwrap_or(DEFAULT_PAGE_SIZE)
 }
 
@@ -525,6 +717,22 @@ mod tests {
     fn test_no_strategy_without_params() {
         let operation = make_operation(vec![make_param("limit", ParameterLocation::Query)]);
         assert_eq!(detect_strategy(&operation), None);
+    }
+
+    /// Page size is the explicit `limit`, else the spec default of the `limit`
+    /// parameter, else 100. Without the spec default a service whose server
+    /// pages by 20 would have its second page requested at offset 100.
+    #[test]
+    fn test_page_size_uses_explicit_limit_then_spec_default_then_100() {
+        let mut limit = make_param("limit", ParameterLocation::Query);
+        let plain = make_operation(vec![limit.clone()]);
+        limit.default = Some(json!(20));
+        let with_default = make_operation(vec![limit]);
+        let explicit = [("limit".to_string(), "7".to_string())];
+
+        assert_eq!(page_size_from_query(&plain, &[]), 100);
+        assert_eq!(page_size_from_query(&with_default, &[]), 20);
+        assert_eq!(page_size_from_query(&with_default, &explicit), 7);
     }
 
     /// `extract_next_cursor` returns the `paging.next` value when it is non-empty
@@ -716,5 +924,261 @@ mod tests {
             .events
             .iter()
             .any(|event| matches!(event, ProgressEvent::Message { .. })));
+    }
+
+    /// A fake `HttpClient` that answers with canned bodies in call order and
+    /// records the query of every request.
+    struct RecordingPages {
+        responses: Mutex<Vec<String>>,
+        queries: Mutex<Vec<Vec<(String, String)>>>,
+    }
+
+    impl RecordingPages {
+        /// `bodies` are answered in the order given.
+        fn new(bodies: &[&str]) -> Self {
+            Self {
+                responses: Mutex::new(bodies.iter().rev().map(|b| b.to_string()).collect()),
+                queries: Mutex::new(Vec::new()),
+            }
+        }
+    }
+
+    #[async_trait]
+    impl HttpClient for RecordingPages {
+        async fn send(
+            &self,
+            request: HttpRequest,
+        ) -> Result<HttpResponse, ags_protocol::error::RuntimeError> {
+            self.queries.lock().unwrap().push(request.query.clone());
+            let body = self
+                .responses
+                .lock()
+                .unwrap()
+                .pop()
+                .expect("RecordingPages ran out of canned responses");
+            Ok(HttpResponse {
+                status: 200,
+                body: HttpBody::Text(body),
+            })
+        }
+    }
+
+    /// The `captures list` operation shape: `offset` and `limit` query params.
+    fn offset_operation() -> OperationSchema {
+        let mut operation = make_operation(vec![
+            make_param("offset", ParameterLocation::Query),
+            make_param("limit", ParameterLocation::Query),
+        ]);
+        operation.id =
+            ags_protocol::catalogue::OperationId::new("ams-insights/admin/captures/v1/list");
+        operation
+    }
+
+    /// Run `fetch_all_pages` over `client` from `initial`, with `limit=2`.
+    async fn fetch_offset_pages(
+        client: &RecordingPages,
+        initial: Value,
+        page_limit: u64,
+        sink: &mut RecordingSink,
+    ) -> Value {
+        fetch_all_pages(
+            client,
+            "https://example.com/captures",
+            "tok",
+            &offset_operation(),
+            initial,
+            &[("limit".to_string(), "2".to_string())],
+            page_limit,
+            sink,
+        )
+        .await
+        .expect("fetch_all_pages should succeed")
+    }
+
+    /// A `next_offset` page is followed: each request asks for the offset the
+    /// previous page returned and keeps the other query params, the rows of
+    /// every page are merged under the same key, and the merged body keeps
+    /// the first offset, all `untrusted` paths once, and no `next_offset`.
+    #[tokio::test]
+    async fn test_fetch_all_pages_follows_next_offset_envelope() {
+        let client = RecordingPages::new(&[
+            r#"{"captures":[{"capture_id":"c"},{"capture_id":"d"}],"limit":2,"offset":2,"next_offset":4,"untrusted":["captures[].headline.build","captures[].trigger.reason"]}"#,
+            r#"{"captures":[{"capture_id":"e"}],"limit":2,"offset":4,"untrusted":["captures[].headline.build"]}"#,
+        ]);
+        let initial = json!({
+            "captures": [{"capture_id": "a"}, {"capture_id": "b"}],
+            "limit": 2,
+            "offset": 0,
+            "next_offset": 2,
+            "untrusted": ["captures[].headline.build"]
+        });
+        let mut sink = RecordingSink::default();
+
+        let merged = fetch_offset_pages(&client, initial, 0, &mut sink).await;
+
+        let ids: Vec<&str> = merged["captures"]
+            .as_array()
+            .expect("captures array")
+            .iter()
+            .filter_map(|c| c["capture_id"].as_str())
+            .collect();
+        assert_eq!(ids, ["a", "b", "c", "d", "e"]);
+        assert_eq!(merged["offset"], 0);
+        assert!(merged.get("next_offset").is_none(), "{merged}");
+        assert_eq!(
+            merged["untrusted"],
+            json!(["captures[].headline.build", "captures[].trigger.reason"])
+        );
+        let queries = client.queries.lock().unwrap();
+        let limit = ("limit".to_string(), "2".to_string());
+        assert_eq!(
+            *queries,
+            vec![
+                vec![limit.clone(), ("offset".to_string(), "2".to_string())],
+                vec![limit, ("offset".to_string(), "4".to_string())],
+            ]
+        );
+    }
+
+    /// When the page limit stops the loop, the merged body keeps the
+    /// `next_offset` of the last page fetched, so a script can tell rows
+    /// remain, and the limit message is emitted.
+    #[tokio::test]
+    async fn test_next_offset_page_limit_keeps_next_offset() {
+        let client = RecordingPages::new(&[
+            r#"{"captures":[{"capture_id":"b"}],"limit":1,"offset":1,"next_offset":2,"untrusted":[]}"#,
+        ]);
+        let initial = json!({
+            "captures": [{"capture_id": "a"}],
+            "limit": 1,
+            "offset": 0,
+            "next_offset": 1,
+            "untrusted": []
+        });
+        let mut sink = RecordingSink::default();
+
+        let merged = fetch_offset_pages(&client, initial, 2, &mut sink).await;
+
+        assert_eq!(merged["captures"].as_array().map(Vec::len), Some(2));
+        assert_eq!(merged["next_offset"], 2);
+        assert_eq!(client.queries.lock().unwrap().len(), 1);
+        assert!(sink
+            .events
+            .iter()
+            .any(|event| matches!(event, ProgressEvent::Message { .. })));
+    }
+
+    /// A `next_offset` that does not move past the current page stops the
+    /// loop instead of asking for the same page again, says so, and is not
+    /// kept in the merged body.
+    #[tokio::test]
+    async fn test_next_offset_that_does_not_advance_stops() {
+        let client = RecordingPages::new(&[
+            r#"{"captures":[{"capture_id":"b"}],"limit":1,"offset":1,"next_offset":1,"untrusted":[]}"#,
+        ]);
+        let initial = json!({
+            "captures": [{"capture_id": "a"}],
+            "limit": 1,
+            "offset": 0,
+            "next_offset": 1,
+            "untrusted": []
+        });
+        let mut sink = RecordingSink::default();
+
+        let merged = fetch_offset_pages(&client, initial, 0, &mut sink).await;
+
+        assert_eq!(client.queries.lock().unwrap().len(), 1);
+        assert_eq!(merged["captures"].as_array().map(Vec::len), Some(2));
+        assert!(merged.get("next_offset").is_none(), "{merged}");
+        assert!(sink
+            .events
+            .iter()
+            .any(|event| matches!(event, ProgressEvent::Message { .. })));
+    }
+
+    /// The `untrusted` paths of earlier pages survive when the last page
+    /// leaves the key out.
+    #[tokio::test]
+    async fn test_untrusted_paths_survive_a_last_page_without_them() {
+        let client =
+            RecordingPages::new(&[r#"{"captures":[{"capture_id":"b"}],"limit":1,"offset":1}"#]);
+        let initial = json!({
+            "captures": [{"capture_id": "a"}],
+            "limit": 1,
+            "offset": 0,
+            "next_offset": 1,
+            "untrusted": ["captures[].trigger.reason"]
+        });
+        let mut sink = RecordingSink::default();
+
+        let merged = fetch_offset_pages(&client, initial, 0, &mut sink).await;
+
+        assert_eq!(merged["untrusted"], json!(["captures[].trigger.reason"]));
+    }
+
+    /// A page with no rows does not end paging while it points at a next
+    /// page, and a first page with no rows is still followed.
+    #[tokio::test]
+    async fn test_next_offset_pages_with_no_rows_are_followed() {
+        let client = RecordingPages::new(&[
+            r#"{"captures":[],"limit":2,"offset":2,"next_offset":4,"untrusted":[]}"#,
+            r#"{"captures":[{"capture_id":"e"}],"limit":2,"offset":4,"untrusted":[]}"#,
+        ]);
+        let initial = json!({
+            "captures": [],
+            "limit": 2,
+            "offset": 0,
+            "next_offset": 2,
+            "untrusted": []
+        });
+        let mut sink = RecordingSink::default();
+
+        let merged = fetch_offset_pages(&client, initial, 0, &mut sink).await;
+
+        assert_eq!(client.queries.lock().unwrap().len(), 2);
+        assert_eq!(merged["captures"], json!([{"capture_id": "e"}]));
+        assert!(merged.get("next_offset").is_none(), "{merged}");
+    }
+
+    /// Responses that are not `next_offset` pages come back unchanged with no
+    /// further request: the last page (no `next_offset`), a body without an
+    /// array under the operation's rows key, an operation without an `offset`
+    /// param, and an operation not in `NEXT_OFFSET_OPERATIONS`. Other arrays,
+    /// even empty ones, do not get in the way of the stated rows key.
+    #[tokio::test]
+    async fn test_non_next_offset_responses_are_returned_unchanged() {
+        let last_page = json!({"captures": [{"capture_id": "a"}], "offset": 0, "untrusted": []});
+        let rows_key_missing = json!({"images": [{"image_id": "i"}], "next_offset": 1});
+        let rows_key_not_an_array = json!({"captures": null, "next_offset": 1});
+        for body in [last_page, rows_key_missing, rows_key_not_an_array] {
+            let client = RecordingPages::new(&[]);
+            let mut sink = RecordingSink::default();
+            let result = fetch_offset_pages(&client, body.clone(), 0, &mut sink).await;
+            assert_eq!(result, body);
+        }
+
+        let paged = json!({"captures": [{"capture_id": "a"}], "next_offset": 1, "untrusted": []});
+        let mut without_offset =
+            make_operation(vec![make_param("limit", ParameterLocation::Query)]);
+        without_offset.id = offset_operation().id;
+        assert_eq!(next_offset_envelope(&paged, &without_offset), None);
+        let mut not_opted_in = offset_operation();
+        not_opted_in.id = ags_protocol::catalogue::OperationId::new("listItems");
+        assert_eq!(next_offset_envelope(&paged, &not_opted_in), None);
+        assert_eq!(
+            next_offset_envelope(&paged, &offset_operation()),
+            Some(("captures".to_string(), 1))
+        );
+        let other_empty_arrays = json!({
+            "captures": [],
+            "warnings": [],
+            "limits": [],
+            "next_offset": 2,
+            "untrusted": []
+        });
+        assert_eq!(
+            next_offset_envelope(&other_empty_arrays, &offset_operation()),
+            Some(("captures".to_string(), 2))
+        );
     }
 }

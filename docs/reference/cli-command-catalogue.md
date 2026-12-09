@@ -4,8 +4,8 @@ Auto-generated from `specs/*.json.gz` via `scripts/generate_cli_command_catalogu
 
 Lists every operation the CLI dispatches. Deprecated operations and the `internal` resource are excluded. Each row corresponds to a concrete `--api-scope` / `--api-version` combination.
 
-**Services:** 26
-**Operations:** 2025
+**Services:** 28
+**Operations:** 2091
 
 ## achievement
 
@@ -98,6 +98,29 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `watchdogs` | `connect` | public | v1 | GET | `/ams/v1/namespaces/{namespace}/watchdogs/{watchdogID}/connect` | Connects a watchdog |
 | `watchdogs` | `connect-local` | public | v1 | GET | `/ams/v1/namespaces/{namespace}/local/{watchdogID}/connect` | Connects a local watchdog |
 
+## ams-insights
+
+- Spec name: `amsinsights`
+- Resources: 5
+- Operations: 14
+
+| Resource | Method | Scope | Version | HTTP | Path | Summary |
+|----------|--------|-------|---------|------|------|---------|
+| `capture-guidance` | `get` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/settings/capture-guidance` | Ready-to-paste CaptureSDK command-line flags for an engine and memory budget. |
+| `captures` | `get` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/captures/{captureId}` | Capture metadata, its chosen analysis, headline, and presigned report links. |
+| `captures` | `get-overview` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/captures/{captureId}/overview` | The capture's digest.json in the response envelope. |
+| `captures` | `list` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/captures` | Captures of the namespace, newest first, each with its headline. |
+| `captures` | `query-assets` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/captures/{captureId}/assets` | Assets (packages) that the server loaded during the capture: largest or slowest, by class, or in a time window. |
+| `captures` | `query-cpu` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/captures/{captureId}/cpu` | A CPU analysis of the capture's trace.db, chosen by mode, in the response envelope. |
+| `captures` | `query-memory` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/captures/{captureId}/memory` | A memory analysis of the capture's trace.db, chosen by mode, in the response envelope. |
+| `images` | `get` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/images/{imageId}` | The image's chosen analysis and its containers. |
+| `images` | `get-overview` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/images/{imageId}/overview` | The image's digest.json in the response envelope. |
+| `images` | `list` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/images` | Analysed images of the namespace's account, most recently analysed first. |
+| `images` | `query-assets` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/images/{imageId}/assets` | An asset query over the image's container DBs, chosen by mode, in the response envelope. |
+| `settings` | `get` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/settings` | The namespace's AMS Insights settings: whether it is on, the stored retention values, and the last change. |
+| `settings` | `update` | admin | v1 | PUT | `/ams-insights/v1/admin/namespaces/{namespace}/settings` | Turn AMS Insights on or off for the namespace. The body is exactly {"enabled": true} or {"enabled": false}. |
+| `status` | `get` | admin | v1 | GET | `/ams-insights/v1/admin/namespaces/{namespace}/status` | Whether AMS Insights is enabled for the namespace, its capture and image counts per response status, and its daily capture limits with today's usage. |
+
 ## basic
 
 - Spec name: `basic`
@@ -168,8 +191,8 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 ## challenge
 
 - Spec name: `challenge`
-- Resources: 6
-- Operations: 38
+- Resources: 7
+- Operations: 48
 
 | Resource | Method | Scope | Version | HTTP | Path | Summary |
 |----------|--------|-------|---------|------|------|---------|
@@ -181,6 +204,7 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `challenges` | `delete` | admin | v1 | DELETE | `/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}` | Deletes a challenge |
 | `challenges` | `delete-tied` | admin | v1 | DELETE | `/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/tied` | Deletes a tied challenge and all related data |
 | `challenges` | `get` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}` | Retrieves a challenge by code |
+| `challenges` | `get-slots` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/slots` | Get Challenge Slots |
 | `challenges` | `list` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/challenges` | Lists challenges in the namespace |
 | `challenges` | `list` | public | v1 | GET | `/challenge/v1/public/namespaces/{namespace}/challenges` | Lists challenges in the namespace |
 | `challenges` | `list-active` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/challenges/users/{userId}` | Lists a user's active challenges |
@@ -193,7 +217,9 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `goals` | `get` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/goals/{code}` | Retrieves a goal |
 | `goals` | `list` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/goals` | Lists goals of a challenge |
 | `goals` | `list` | public | v1 | GET | `/challenge/v1/public/namespaces/{namespace}/challenges/{challengeCode}/goals` | Lists goals of a challenge |
+| `goals` | `move-to-slot` | admin | v1 | PUT | `/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/goals/{code}/slots` | Move Goal to Another Slot |
 | `goals` | `update` | admin | v1 | PUT | `/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/goals/{code}` | Updates a goal |
+| `progress` | `cancel-failed-rewards` | admin | v1 | POST | `/challenge/v1/admin/namespaces/{namespace}/users/{userId}/rewards/resolve` | Resolves failed rewards of a user without granting them |
 | `progress` | `claim-my-rewards` | public | v1 | POST | `/challenge/v1/public/namespaces/{namespace}/users/me/rewards/claim` | Claims the current user's rewards |
 | `progress` | `claim-my-rewards-by-challenge-code` | public | v1 | POST | `/challenge/v1/public/namespaces/{namespace}/users/me/challenges/{challengeCode}/rewards/claim` | Claims the current user's rewards by goal code |
 | `progress` | `claim-rewards` | admin | v1 | POST | `/challenge/v1/admin/namespaces/{namespace}/users/{userId}/rewards/claim` | Claims rewards for a user |
@@ -201,11 +227,18 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `progress` | `claim-rewards-by-user-ids` | admin | v1 | POST | `/challenge/v1/admin/namespaces/{namespace}/users/rewards/claim` | Claims rewards for a group of users |
 | `progress` | `evaluate` | admin | v1 | POST | `/challenge/v1/admin/namespaces/{namespace}/progress/evaluate` | Triggers progression evaluation for users |
 | `progress` | `evaluate` | public | v1 | POST | `/challenge/v1/public/namespaces/{namespace}/users/me/progress/evaluate` | Triggers progression evaluation for the current user |
+| `progress` | `grant-failed-rewards` | admin | v1 | POST | `/challenge/v1/admin/namespaces/{namespace}/users/{userId}/rewards/regrant` | Grants the failed rewards of a user again |
 | `progress` | `list` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/users/{userId}/progress/{challengeCode}` | Lists a user's goal progressions |
+| `progress` | `list-failed-grants` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/rewards/failed-grants` | Lists the rewards whose grant failed |
 | `progress` | `list-my` | public | v1 | GET | `/challenge/v1/public/namespaces/{namespace}/users/me/progress/{challengeCode}` | Lists the current user's goal progressions |
 | `progress` | `list-my-rewards` | public | v1 | GET | `/challenge/v1/public/namespaces/{namespace}/users/me/rewards` | Lists the current user's earned rewards |
 | `progress` | `list-past` | public | v1 | GET | `/challenge/v1/public/namespaces/{namespace}/users/me/progress/{challengeCode}/index/{index}` | Lists the current user's progressions in a previous rotation |
 | `progress` | `list-user-rewards` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/users/{userId}/rewards` | Lists a user's earned rewards |
+| `progress` | `reset-my-streak` | public | v1 | POST | `/challenge/v1/public/namespaces/{namespace}/users/me/challenges/{challengeCode}/streak-restart` | Starts the held streak of the current user over |
+| `progress` | `restore-my-cycle` | public | v1 | POST | `/challenge/v1/public/namespaces/{namespace}/users/me/challenges/{challengeCode}/cycles/{cycleStart}/recover` | Recovers a missed cycle of the current user |
+| `progress` | `update-streak` | admin | v1 | PUT | `/challenge/v1/admin/namespaces/{namespace}/users/{userId}/challenges/{challengeCode}/streak` | Fixes the streak of a player |
+| `retention` | `get` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/retention` | Gets the retention settings of a namespace |
+| `retention` | `update` | admin | v1 | PUT | `/challenge/v1/admin/namespaces/{namespace}/retention` | Sets the retention cleanup mode of a namespace |
 | `schedules` | `list` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/schedules` | Lists schedules for a challenge |
 | `schedules` | `list` | public | v1 | GET | `/challenge/v1/public/namespaces/{namespace}/challenges/{challengeCode}/schedules` | Lists schedules for a challenge |
 | `schedules` | `list-by-goal` | admin | v1 | GET | `/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/goals/{code}/schedules` | Lists schedules for a goal |
@@ -422,11 +455,41 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `email-templates` | `get` | admin | v1 | GET | `/config/v1/admin/namespaces/{namespace}/emailsender/accounts/{account}/emailtemplates` | Get email templates of an account |
 | `email-templates` | `upsert` | admin | v1 | PUT | `/config/v1/admin/namespaces/{namespace}/emailsender/accounts/{account}/emailtemplates` | Create or update email templates of an account |
 
+## crash-reporting
+
+- Spec name: `crashreporting`
+- Resources: 9
+- Operations: 21
+
+| Resource | Method | Scope | Version | HTTP | Path | Summary |
+|----------|--------|-------|---------|------|------|---------|
+| `crash-groups` | `get` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/crash-groups/{groupId}` | Gets a crash group |
+| `crash-groups` | `list` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/crash-groups` | Lists crash groups |
+| `crash-groups` | `list-crashes` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/crash-groups/{groupId}/crashes` | Lists the crashes of a crash group |
+| `crash-usage` | `get` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/crash-usage` | Gets the crash usage of the studio |
+| `crashes` | `download-log` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/crashes/{crashId}/log` | Downloads a crash log |
+| `crashes` | `get` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/crashes/{crashId}` | Gets a crash |
+| `data-deletions` | `create` | admin | v1 | POST | `/adt-core/v1/admin/namespaces/{namespace}/data-deletions` | Queues a bulk delete |
+| `data-deletions` | `get` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/data-deletions/{jobId}` | Gets a bulk delete job |
+| `data-deletions` | `get-latest` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/data-deletions/latest` | Gets the newest bulk delete job |
+| `fps-drop-usage` | `get` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/fps-drop-usage` | Gets the FPS drop usage of the studio |
+| `fps-drops` | `get` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/fps-drops/{fpsDropId}` | Gets an FPS drop |
+| `fps-drops` | `list` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/fps-drops` | Lists FPS drops |
+| `releases` | `get` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/releases` | Gets the CLI and SDK releases |
+| `sessions` | `get` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/sessions/{sessionId}` | Gets a session |
+| `sessions` | `get-facets` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/sessions/facets` | Gets the session filter values |
+| `sessions` | `get-profiler` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/sessions/{sessionId}/profilers` | Gets the profiler chart of a session |
+| `sessions` | `list-crashes` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/sessions/{sessionId}/crashes` | Lists the crashes of a session |
+| `sessions` | `list-fps-drops` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/sessions/{sessionId}/fps-drops` | Lists the FPS drops of a session |
+| `sessions` | `search` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/sessions` | Searches sessions |
+| `settings` | `get` | admin | v1 | GET | `/adt-core/v1/admin/namespaces/{namespace}/settings` | Gets the settings |
+| `settings` | `update` | admin | v1 | PUT | `/adt-core/v1/admin/namespaces/{namespace}/settings` | Updates the settings |
+
 ## csm
 
 - Spec name: `csm`
-- Resources: 14
-- Operations: 90
+- Resources: 15
+- Operations: 94
 
 | Resource | Method | Scope | Version | HTTP | Path | Summary |
 |----------|--------|-------|---------|------|------|---------|
@@ -685,8 +748,8 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 ## iam
 
 - Spec name: `iam`
-- Resources: 19
-- Operations: 306
+- Resources: 21
+- Operations: 323
 
 | Resource | Method | Scope | Version | HTTP | Path | Summary |
 |----------|--------|-------|---------|------|------|---------|
@@ -706,6 +769,7 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `client-config` | `delete-permission` | admin | v3 | DELETE | `/iam/v3/admin/clientConfig/permissions` | Deletes client configuration permissions by module and group |
 | `client-config` | `list-permissions` | admin | v3 | GET | `/iam/v3/admin/clientConfig/permissions` | Lists available client configuration permissions |
 | `client-config` | `list-templates` | admin | v3 | GET | `/iam/v3/admin/clientConfig/templates` | Lists available client configuration templates |
+| `client-config` | `update-module-package` | admin | v3 | PATCH | `/iam/v3/admin/clientConfig/permissions/package` | Set permission module package info |
 | `client-config` | `upsert-permissions` | admin | v3 | PUT | `/iam/v3/admin/clientConfig/permissions` | Updates or creates client permission modules |
 | `clients` | `add-permissions` | admin | v3 | POST | `/iam/v3/admin/namespaces/{namespace}/clients/{clientId}/permissions` | Adds permissions to an OAuth 2.0 client |
 | `clients` | `bulk-update` | admin | v3 | PUT | `/iam/v3/admin/namespaces/{namespace}/clients` | Updates a set of OAuth 2.0 clients |
@@ -735,11 +799,11 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `devices` | `list-users` | admin | v4 | GET | `/iam/v4/admin/namespaces/{namespace}/devices/{deviceId}/users` | Retrieves users who have logged in on a device |
 | `devices` | `unban` | admin | v4 | PUT | `/iam/v4/admin/namespaces/{namespace}/devices/{deviceId}/unban` | Unbans a device |
 | `devices` | `update-banned` | admin | v4 | PUT | `/iam/v4/admin/namespaces/{namespace}/devices/bans/{banId}` | Updates a device ban configuration |
-| `input-validations` | `get` | public | v3 | GET | `/iam/v3/public/inputValidations/{field}` | Retrieves input validation configuration for a specific field |
-| `input-validations` | `list` | admin | v3 | GET | `/iam/v3/admin/inputValidations` | Retrieves input validation configurations |
-| `input-validations` | `list` | public | v3 | GET | `/iam/v3/public/inputValidations` | Retrieves input validation configurations |
-| `input-validations` | `reset` | admin | v3 | DELETE | `/iam/v3/admin/inputValidations/{field}` | Resets input validation to default configurations |
-| `input-validations` | `update` | admin | v3 | PUT | `/iam/v3/admin/inputValidations` | Updates input validation configurations |
+| `input-validations` | `get-by-field` | public | v3 | GET | `/iam/v3/public/namespaces/{namespace}/inputValidations/{field}` | Public Get Input Validation by field |
+| `input-validations` | `list-by-namespace` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/inputValidations` | Admin Get Input Validations |
+| `input-validations` | `list-by-namespace` | public | v3 | GET | `/iam/v3/public/namespaces/{namespace}/inputValidations` | Public Get Input Validations |
+| `input-validations` | `reset-by-namespace` | admin | v3 | DELETE | `/iam/v3/admin/namespaces/{namespace}/inputValidations/{field}` | Admin Reset Input Validations |
+| `input-validations` | `update-by-namespace` | admin | v3 | PUT | `/iam/v3/admin/namespaces/{namespace}/inputValidations` | Admin Update Input Validations |
 | `oauth2` | `authenticate` | public | v3 | POST | `/iam/v3/authenticate` | Authenticates a user account |
 | `oauth2` | `authenticate-platform` | public | v3 | GET | `/iam/v3/platforms/{platformId}/authenticate` | Authenticates a user via a third-party platform |
 | `oauth2` | `authenticate-with-link` | public | v3 | POST | `/iam/v3/authenticateWithLink` | Authenticates a user and links a platform account |
@@ -754,6 +818,8 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `oauth2` | `exchange-token-with-linking-code` | public | v3 | POST | `/iam/v3/link/token/exchange` | Issues a user token for a one-time linking code |
 | `oauth2` | `generate-token-for-headless-account` | public | v3 | POST | `/iam/v3/headless/token` | Creates a headless account and returns a token |
 | `oauth2` | `generate-token-for-headless-account` | public | v4 | POST | `/iam/v4/oauth/headless/token` | Creates a headless account after platform authentication and returns a token |
+| `oauth2` | `get-authorization-server-metadata-by-namespace` | public | v1 | GET | `/iam/.well-known/oauth-authorization-server/{namespace}` | OAuth Authorization Server Metadata |
+| `oauth2` | `get-consent-details` | public | v3 | GET | `/iam/v3/oauth/consent` | OAuth2 consent details API |
 | `oauth2` | `get-country-location` | public | v3 | GET | `/iam/v3/location/country` | Retrieves the country based on request location |
 | `oauth2` | `get-jwks` | public | v3 | GET | `/iam/v3/oauth/jwks` | Retrieves the JSON Web Key Set for JWT verification |
 | `oauth2` | `get-platform-token` | admin | v3 | GET | `/iam/v3/oauth/admin/namespaces/{namespace}/users/{userId}/platforms/{platformId}/platformToken` | Retrieves a third-party platform token for a user |
@@ -767,11 +833,13 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `oauth2` | `login-simultaneous` | public | v3 | POST | `/iam/v3/oauth/simultaneousLogin` | Authenticates on two platforms simultaneously |
 | `oauth2` | `login-simultaneous` | public | v4 | POST | `/iam/v4/oauth/simultaneousLogin` | Authenticates using simultaneous platform credentials |
 | `oauth2` | `logout` | public | v3 | POST | `/iam/v3/logout` | Logs out the current user |
+| `oauth2` | `register-dynamic-client-by-namespace` | public | v3 | POST | `/iam/v3/oauth/namespace/{namespace}/register` | [Dynamic client register] Register Client |
 | `oauth2` | `request-one-time-linking-code` | public | v3 | POST | `/iam/v3/link/code/request` | Generates a one-time account linking code |
 | `oauth2` | `request-token-exchange-code` | public | v3 | POST | `/iam/v3/namespace/{namespace}/token/request` | Requests a code for cross-namespace token exchange |
 | `oauth2` | `revoke-token` | public | v3 | POST | `/iam/v3/oauth/revoke` | Revokes an access or refresh token |
 | `oauth2` | `revoke-user` | admin | v3 | POST | `/iam/v3/oauth/admin/namespaces/{namespace}/users/{userId}/revoke` | Revokes user's tokens |
 | `oauth2` | `send-mfa-code` | public | v3 | POST | `/iam/v3/oauth/mfa/code` | Sends a two-factor authentication code |
+| `oauth2` | `submit-consent` | public | v3 | POST | `/iam/v3/oauth/consent` | OAuth2 consent decision API |
 | `oauth2` | `validate-one-time-linking-code` | public | v3 | POST | `/iam/v3/link/code/validate` | Validates a one-time account linking code |
 | `oauth2` | `verify-mfa-code` | public | v3 | POST | `/iam/v3/oauth/mfa/verify` | Verifies a 2FA code |
 | `oauth2` | `verify-mfa-code` | public | v4 | POST | `/iam/v4/oauth/mfa/verify` | Verifies a 2FA code during login |
@@ -783,6 +851,7 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `platform-credentials` | `delete` | admin | v3 | DELETE | `/iam/v3/admin/namespaces/{namespace}/platforms/{platformId}/clients` | Deletes third-party platform credentials |
 | `platform-credentials` | `delete-domain` | admin | v3 | DELETE | `/iam/v3/admin/namespaces/{namespace}/platforms/{platformId}/clients/domain` | Removes a third-party platform domain |
 | `platform-credentials` | `get` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/platforms/{platformId}/clients` | Retrieves third-party platform credentials |
+| `platform-credentials` | `get-defaults` | admin | v3 | GET | `/iam/v3/admin/platforms/{platformId}/defaults` | Get Third Party Platform Defaults |
 | `platform-credentials` | `list` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/platforms/all/clients` | Lists all third-party platform credentials |
 | `platform-credentials` | `list-active` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/platforms/all/clients/active` | Lists all active third-party platform credentials |
 | `platform-credentials` | `list-active-oidc` | public | v3 | GET | `/iam/v3/public/namespaces/{namespace}/platforms/clients/active` | Retrieves active third-party platform credentials for public use |
@@ -834,6 +903,14 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `sso-credentials` | `get` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/platforms/{platformId}/sso` | Retrieves SSO platform credentials |
 | `sso-credentials` | `list` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/platforms/sso` | Lists all SSO platform credentials |
 | `sso-credentials` | `update` | admin | v3 | PATCH | `/iam/v3/admin/namespaces/{namespace}/platforms/{platformId}/sso` | Updates SSO platform credentials |
+| `studio-domains` | `create` | admin | v3 | POST | `/iam/v3/admin/namespaces/{namespace}/domains` | Adds a studio domain |
+| `studio-domains` | `delete` | admin | v3 | DELETE | `/iam/v3/admin/namespaces/{namespace}/domains/{domain}` | Deletes a studio domain |
+| `studio-domains` | `list` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/domains` | Lists studio domains |
+| `studio-domains` | `verify` | admin | v3 | POST | `/iam/v3/admin/namespaces/{namespace}/domains/{domain}/verify` | Verifies a studio domain |
+| `studio-sso-domains` | `create` | admin | v3 | POST | `/iam/v3/admin/namespaces/{namespace}/sso/domains` | Creates a studio SSO setting |
+| `studio-sso-domains` | `delete` | admin | v3 | DELETE | `/iam/v3/admin/namespaces/{namespace}/sso/domains/{domain}/platforms/{platformId}` | Deletes a studio SSO setting |
+| `studio-sso-domains` | `list` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/sso/domains` | Lists studio SSO settings |
+| `studio-sso-domains` | `update` | admin | v3 | PATCH | `/iam/v3/admin/namespaces/{namespace}/sso/domains/{domain}/platforms/{platformId}` | Updates a studio SSO setting |
 | `tags` | `create` | admin | v3 | POST | `/iam/v3/admin/namespaces/{namespace}/tags` | Creates an account identifier tag |
 | `tags` | `delete` | admin | v3 | DELETE | `/iam/v3/admin/namespaces/{namespace}/tags/{tagId}` | Deletes an account identifier tag |
 | `tags` | `list` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/tags` | Queries account identifier tags |
@@ -867,8 +944,8 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `user-mfa` | `set-my-default` | public | v4 | POST | `/iam/v4/public/namespaces/{namespace}/users/me/mfa/factor` | Sets the default 2FA factor for the current user |
 | `user-mfa` | `verify-my-challenge` | admin | v4 | POST | `/iam/v4/admin/users/me/mfa/challenge/verify` | Verifies a user MFA code and issues an MFA token |
 | `user-mfa` | `verify-my-challenge` | public | v4 | POST | `/iam/v4/public/namespaces/{namespace}/users/me/mfa/challenge/verify` | Verifies a user MFA code and issues an MFA token |
+| `users` | `accept-platform-invite` | public | v4 | POST | `/iam/v4/public/namespaces/{namespace}/users/invite/{invitationId}/platform` | Creates a user account from an invitation and links a platform account |
 | `users` | `add-permission` | admin | v3 | POST | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/permissions` | Adds permissions to the user |
-| `users` | `assign-role` | admin | v3 | POST | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/roles/{roleId}` | Assigns a role to a user |
 | `users` | `assign-role` | admin | v4 | POST | `/iam/v4/admin/namespaces/{namespace}/users/{userId}/roles` | Adds roles to a user's current role assignments. |
 | `users` | `ban` | admin | v3 | POST | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/bans` | Bans a user |
 | `users` | `bulk-check-valid` | admin | v4 | POST | `/iam/v4/admin/namespaces/{namespace}/users/bulk/validate` | Checks whether user IDs are valid |
@@ -880,6 +957,7 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `users` | `bulk-update` | admin | v3 | PUT | `/iam/v3/admin/namespaces/{namespace}/users` | Updates users in bulk |
 | `users` | `bulk-update-account-type` | admin | v4 | PATCH | `/iam/v4/admin/namespaces/{namespace}/users/bulk/accountType` | Updates user account types in bulk. |
 | `users` | `check-availability` | public | v3 | GET | `/iam/v3/public/namespaces/{namespace}/users/availability` | Checks whether a user account field value is available |
+| `users` | `check-platform-invite` | public | v4 | POST | `/iam/v4/public/users/invite/platform/check` | Checks the account state of a platform account before studio sign up |
 | `users` | `create` | admin | v4 | POST | `/iam/v4/admin/namespaces/{namespace}/users` | Creates a new user account |
 | `users` | `create` | public | v3 | POST | `/iam/v3/public/namespaces/{namespace}/users` | Creates a new user account |
 | `users` | `create` | public | v4 | POST | `/iam/v4/public/namespaces/{namespace}/users` | Creates a new user account |
@@ -887,6 +965,7 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `users` | `create-from-invitation` | public | v4 | POST | `/iam/v4/public/namespaces/{namespace}/users/invite/{invitationId}` | Creates a user account from an invitation |
 | `users` | `create-from-publisher` | admin | v3 | POST | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/platforms/justice/{targetNamespace}` | Creates a Justice user from a publisher user |
 | `users` | `create-from-publisher` | public | v3 | POST | `/iam/v3/public/namespaces/{namespace}/users/me/platforms/justice/{targetNamespace}` | Creates a game namespace user from a publisher account |
+| `users` | `create-platform-invite` | public | v4 | POST | `/iam/v4/public/users/invite/platform` | Creates a game studio invitation from a platform account |
 | `users` | `create-test` | admin | v4 | POST | `/iam/v4/admin/namespaces/{namespace}/test_users` | Creates test users without sending verification emails |
 | `users` | `create-test` | public | v4 | POST | `/iam/v4/public/namespaces/{namespace}/test_users` | Creates a test user without sending a verification email |
 | `users` | `delete` | admin | v3 | DELETE | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/information` | Deletes a user's information |
@@ -919,6 +998,7 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `users` | `get-platform-link-status` | admin | v3 | POST | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/platforms/{platformId}/linkStatus` | Checks the link status of a third-party platform token |
 | `users` | `get-platform-linking-history` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/platforms/link/histories` | Lists platform link history for a user |
 | `users` | `get-platform-web-link` | public | v3 | GET | `/iam/v3/public/namespaces/{namespace}/users/me/platforms/{platformId}/web/link` | Generates a third-party platform login URL for web account linking |
+| `users` | `get-platform-web-reauth` | public | v3 | GET | `/iam/v3/public/namespaces/{namespace}/users/me/platforms/{platformId}/web/reauth` | Initiate Platform Web Re-authentication |
 | `users` | `get-publisher` | public | v3 | GET | `/iam/v3/public/namespaces/{namespace}/users/{userId}/publisher` | Retrieves the publisher account for a user |
 | `users` | `get-state` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/state` | Retrieves the state of a user account |
 | `users` | `get-user-invitation-history` | admin | v4 | GET | `/iam/v4/admin/namespaces/{namespace}/invitationHistories/users` | Retrieves user invitation history for a specific namespace |
@@ -948,14 +1028,14 @@ Lists every operation the CLI dispatches. Deprecated operations and the `interna
 | `users` | `list-roles` | admin | v4 | GET | `/iam/v4/admin/namespaces/{namespace}/users/{userId}/roles` | Lists roles assigned to a user |
 | `users` | `list-users-with-accelbyte-account` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/users/platforms/justice` | Lists users with Justice platform accounts |
 | `users` | `list-verification-codes` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/codes` | Retrieves active verification codes for a user |
+| `users` | `process-platform-web-reauth-callback` | public | v3 | GET | `/iam/v3/public/namespaces/{namespace}/users/me/platforms/{platformId}/web/reauth/establish` | Platform Web Re-auth Callback |
+| `users` | `process-platform-web-reauth-redirect` | public | v3 | POST | `/iam/v3/public/namespaces/{namespace}/users/me/platforms/{platformId}/web/reauth/process` | Complete Platform Web Re-auth |
 | `users` | `remove-permission` | admin | v3 | DELETE | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/permissions/{resource}/{action}` | Deletes a permission from a user |
 | `users` | `request-password-reset` | public | v3 | POST | `/iam/v3/public/namespaces/{namespace}/users/forgot` | Requests a password reset code |
 | `users` | `request-password-reset-global` | public | v3 | POST | `/iam/v3/public/users/forgot` | Requests a password reset code |
 | `users` | `reset-password` | public | v3 | POST | `/iam/v3/public/namespaces/{namespace}/users/reset` | Resets a user's password |
 | `users` | `resolve-web-auth-redirect` | public | v3 | POST | `/iam/v3/public/namespaces/{namespace}/users/me/platforms/{platformId}/web/link/process` | Processes the third-party web link callback and returns link status |
-| `users` | `revoke-role` | admin | v3 | DELETE | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/roles/{roleId}` | Removes a role from a user |
 | `users` | `revoke-role` | admin | v4 | DELETE | `/iam/v4/admin/namespaces/{namespace}/users/{userId}/roles` | Removes roles from a user |
-| `users` | `revoke-roles` | admin | v3 | DELETE | `/iam/v3/admin/namespaces/{namespace}/users/{userId}/roles` | Removes roles from a user |
 | `users` | `revoke-trusted-device` | public | v4 | DELETE | `/iam/v4/public/namespaces/{namespace}/users/me/mfa/device` | Removes the trusted device for the current user |
 | `users` | `search` | admin | v3 | GET | `/iam/v3/admin/namespaces/{namespace}/users/search` | Searches users in the namespace |
 | `users` | `search` | public | v3 | GET | `/iam/v3/public/namespaces/{namespace}/users` | Searches for users by display name, username, or third-party display name |

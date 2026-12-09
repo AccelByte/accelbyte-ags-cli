@@ -16,10 +16,18 @@ pub(crate) static BUNDLED_SPECS: &[(&str, &[u8])] = &[
         include_bytes!("../../specs/achievement.json.gz"),
     ),
     ("ams", include_bytes!("../../specs/ams.json.gz")),
+    (
+        "amsinsights",
+        include_bytes!("../../specs/amsinsights.json.gz"),
+    ),
     ("basic", include_bytes!("../../specs/basic.json.gz")),
     ("challenge", include_bytes!("../../specs/challenge.json.gz")),
     ("chat", include_bytes!("../../specs/chat.json.gz")),
     ("cloudsave", include_bytes!("../../specs/cloudsave.json.gz")),
+    (
+        "crashreporting",
+        include_bytes!("../../specs/crashreporting.json.gz"),
+    ),
     ("csm", include_bytes!("../../specs/csm.json.gz")),
     ("ehs", include_bytes!("../../specs/ehs.json.gz")),
     (
@@ -114,7 +122,7 @@ mod tests {
     /// registrations that would otherwise pass the per-table count checks.
     #[test]
     fn test_bundled_specs_count() {
-        assert_eq!(BUNDLED_SPECS.len(), 26);
+        assert_eq!(BUNDLED_SPECS.len(), 28);
         assert_eq!(
             BUNDLED_SPECS.len(),
             super::super::manifest::SERVICES.len(),

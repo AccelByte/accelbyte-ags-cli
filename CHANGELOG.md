@@ -5,6 +5,127 @@ earlier versions see the [releases page](https://github.com/AccelByte/accelbyte-
 
 ## Unreleased
 
+## 0.5.7 — 2026-12-09
+
+### Added
+
+- `ags crash-reporting` is for the AGS Crash Reporter. It reads crash reports and their
+  logs, groups of similar crashes, FPS drops with their frame times and likely cause, and
+  game sessions with their crashes, FPS drops and profiler charts. It also reads the
+  studio's crash and FPS drop usage for the current month and the crash reporter CLI and
+  SDK releases, reads and updates a namespace's crash reporting settings, and queues bulk
+  deletes of crash reporting data and reads their jobs.
+- `ags ams-insights` reads the memory and CPU analysis that AMS Insights makes from AMS
+  server captures and server images: the namespace status and settings, capture guidance,
+  captures and images. `captures list` and `images list` print one row per item, and
+  `--page-all` follows their pages to the end.
+- The bundled IAM spec is refreshed to IAM 7.45.0 (AGS 2026.7), and `ags iam` gains these
+  commands. `studio-domains` and `studio-sso-domains` need AGS 2026.7 running in
+  multi-tenant mode, and they work on a studio namespace (on the publisher namespace
+  only `studio-domains list` works). On an older environment they return 404.
+  - `ags iam studio-domains` (`create`, `list`, `verify`, `delete`): claim a domain for
+    your studio and prove you own it with a DNS TXT record.
+  - `ags iam studio-sso-domains` (`create`, `list`, `update`, `delete`): Admin Portal single
+    sign-on for a verified studio domain and a login platform.
+  - `ags iam input-validations` reads and changes the rules per namespace:
+    `list-by-namespace`, `update-by-namespace` and `reset-by-namespace` (admin), and
+    `get-by-field` (public). `list-by-namespace --api-scope public` lists the public rules.
+  - `ags iam client-config update-module-package` sets the package info of a permission
+    module.
+  - `ags iam platform-credentials get-defaults` shows the built-in default settings of a
+    login platform.
+  - `ags iam oauth2`: `get-consent-details` and `submit-consent` for the OAuth consent page,
+    `register-dynamic-client-by-namespace` for dynamic client registration in a namespace,
+    and `get-authorization-server-metadata-by-namespace` for a namespace's OAuth
+    authorization server metadata.
+  - `ags iam users`: `create-platform-invite`, `check-platform-invite` and
+    `accept-platform-invite` for a studio sign-up from a platform account, and
+    `get-platform-web-reauth`, `process-platform-web-reauth-callback` and
+    `process-platform-web-reauth-redirect` for platform web re-authentication.
+- `ags challenge` now covers the challenge service of AGS 2026.7. A new resource,
+  `retention`, has `get` and `update` for a namespace's cleanup mode for expired
+  challenge records. New admin methods: `challenges get-slots`, `goals move-to-slot`,
+  and `progress list-failed-grants`, `grant-failed-rewards`, `cancel-failed-rewards`
+  and `update-streak`. New public methods for the signed-in player: `progress
+  restore-my-cycle` and `reset-my-streak`. `challenges delete-tied` accepts
+  `--safe-delete`, and `progress evaluate` accepts `--include-one-time-event`. The
+  request body of `challenges create` and `challenges update` accepts the new
+  challenge fields `model` (`cumulative`, `fixedCalendar` or `streak`), `startMode`,
+  `holdWindow`, `onTrackEnd` and `recovery`. `model`, `startMode`, `holdWindow` and
+  `onTrackEnd` cannot change once a challenge is live. On an environment whose
+  challenge service is older than AGS 2026.7, the `retention` commands,
+  `list-failed-grants`, `grant-failed-rewards`, `cancel-failed-rewards`,
+  `update-streak`, `restore-my-cycle` and `reset-my-streak` return 404, and the
+  service may ignore the new body fields, `autoClaim` included, without an error. A
+  much older challenge service may also lack `get-slots` and `move-to-slot`, and may
+  not apply `--safe-delete` or `--include-one-time-event`.
+
+### Changed
+
+- `ags iam oauth2 handle-web-upgrade-forward`: `--client-id` is now optional, as in
+  IAM 7.45.0.
+- New optional flags since the previously bundled IAM spec: `--app-id` on `ags iam oauth2
+  grant-by-platform`, `login-simultaneous` and `verify-platform-token`, and on
+  `ags iam users get-platform-link-status`, `link-platform-account` and
+  `force-link-platform`; `--code-verifier` and `--redirect-uri` on `ags iam oauth2
+  grant-by-platform` and `ags iam users force-link-platform`; `--code-verifier` on
+  the public `ags iam users link-platform-account`; and `--issuer-namespace` on
+  `ags iam oauth2 authorize`.
+- `ags iam bans list-banned-users` now needs the
+  `ADMIN:NAMESPACE:{namespace}:BAN [READ]` permission instead of `ADMIN:BAN [READ]`.
+- IAM supports the `input-validations` commands that replace the removed ones,
+  admin and public, only in publisher and studio namespaces. The admin ones need the
+  `ADMIN:NAMESPACE:{namespace}:INPUTVALIDATION` permission instead of
+  `ADMIN:CONFIGURATION`.
+- `ags iam client-config upsert-permissions`: the IAM 7.45.0 spec requires `package` in
+  each entry of `modules` in the `--json` body. The CLI sends the body as you give it and
+  does not check this field.
+- `ags iam clients create`: the IAM 7.45.0 spec no longer lists `parentNamespace` in the
+  request body.
+- `ags challenge challenges create`: the challenge service of AGS 2026.7 lists
+  `autoClaim` as a required field of the request body. Set it to `true` to grant the
+  rewards of a completed goal without a claim call, or to `false` to keep the claim
+  step. The spec gives `false` as the default, but a create without the field was not
+  tried against a live service, so set it in every script that creates challenges.
+  `challenges update` also accepts `autoClaim` and does not require it: leave it out
+  to keep the current value. Turning it on with `update` affects only goals completed
+  from then on.
+- `ags challenge progress list-user-rewards` and `list-my-rewards`: besides `CLAIMED`
+  and `UNCLAIMED`, a reward can now have the status `GRANT_FAILED` (the grant failed
+  and can be retried with `grant-failed-rewards`) or `VOIDED` (an admin cancelled it
+  with `cancel-failed-rewards`, and it is no longer owed). `--status` accepts both
+  values. A `GRANT_FAILED` reward is still owed, and `--status UNCLAIMED` does not
+  return it. Check scripts that treat every status other than `CLAIMED` as unclaimed,
+  and scripts that look for owed rewards with `--status UNCLAIMED` only.
+- On Unix, `ags extend app-ui setup-env --force` now keeps the permissions of an existing
+  `.env.local` when it overwrites the file, instead of resetting them to 0644; a new file is
+  still 0644.
+
+### Removed
+
+- IAM 7.45.0 marks these operations deprecated, and the CLI does not offer deprecated operations:
+  - `ags iam users revoke-roles`. Use `ags iam users revoke-role` once per role, or
+    `ags iam users set-roles` to replace all of a user's roles at once.
+  - `ags iam users assign-role --api-version v3` and `ags iam users revoke-role --api-version v3`.
+    Both commands still work without `--api-version`, on v4, which takes the role ID
+    and its assigned namespaces in the `--json` body instead of `--role-id`.
+  - `ags iam input-validations list`, `update` and `reset` (admin). Use
+    `list-by-namespace`, `update-by-namespace` and `reset-by-namespace`.
+  - `ags iam input-validations list` and `get` (public). Use
+    `list-by-namespace --api-scope public` and `get-by-field`.
+
+### Fixed
+
+- In `ags workflow run`, the player picker of `player-overview` and the reward item
+  pickers of `season-pass` no longer skip results. In 0.5.6, with more than 20 results,
+  they listed only the first 20 of every 100.
+- `ags legal utility get-status` and `ags iam user-mfa get-my-status` now print
+  "Found 1 status" for a one-row result. 0.5.6 printed "Found 1 statu".
+
+### Security
+
+- Updated `serde_json` from 1.0.151 to 1.0.157 for published advisories.
+
 ## 0.5.6 — 2026-11-30
 
 ### Fixed

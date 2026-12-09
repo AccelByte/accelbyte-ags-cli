@@ -1,0 +1,511 @@
+{
+  "capture-guidance": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "budgetMb",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "engine",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "fleetId",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "growthMb",
+          "required": false
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/settings/capture-guidance",
+      "permissions": [],
+      "summary": "Ready-to-paste CaptureSDK command-line flags for an engine and memory budget.",
+      "x_operation_id": "ams-insights/admin/capture-guidance/v1/get"
+    }
+  ],
+  "captures": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "captureId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/captures/{captureId}",
+      "permissions": [],
+      "summary": "Capture metadata, its chosen analysis, headline, and presigned report links.",
+      "x_operation_id": "ams-insights/admin/captures/v1/get"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get-overview",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "captureId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/captures/{captureId}/overview",
+      "permissions": [],
+      "summary": "The capture's digest.json in the response envelope.",
+      "x_operation_id": "ams-insights/admin/captures/v1/get-overview"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "fleetId",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "imageId",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "limit",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "minPeakMb",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "offset",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "since",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "status",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "trigger",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "until",
+          "required": false
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/captures",
+      "permissions": [],
+      "summary": "Captures of the namespace, newest first, each with its headline.",
+      "x_operation_id": "ams-insights/admin/captures/v1/list"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "query-assets",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "captureId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "class",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "mode",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "sortBy",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "topN",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "windowFrom",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "windowTo",
+          "required": false
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/captures/{captureId}/assets",
+      "permissions": [],
+      "summary": "Assets (packages) that the server loaded during the capture: largest or slowest, by class, or in a time window.",
+      "x_operation_id": "ams-insights/admin/captures/v1/query-assets"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "query-cpu",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "captureId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "budgetMs",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "frameIndex",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "frameType",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "mode",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "nameFilter",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "sortBy",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "thread",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "timer",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "topN",
+          "required": false
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/captures/{captureId}/cpu",
+      "permissions": [],
+      "summary": "A CPU analysis of the capture's trace.db, chosen by mode, in the response envelope.",
+      "x_operation_id": "ams-insights/admin/captures/v1/query-cpu"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "query-memory",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "captureId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "fromS",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "maxPoints",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "mode",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "nameFilter",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "tag",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "toS",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "topN",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "tracker",
+          "required": false
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/captures/{captureId}/memory",
+      "permissions": [],
+      "summary": "A memory analysis of the capture's trace.db, chosen by mode, in the response envelope.",
+      "x_operation_id": "ams-insights/admin/captures/v1/query-memory"
+    }
+  ],
+  "images": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "imageId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/images/{imageId}",
+      "permissions": [],
+      "summary": "The image's chosen analysis and its containers.",
+      "x_operation_id": "ams-insights/admin/images/v1/get"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get-overview",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "imageId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/images/{imageId}/overview",
+      "permissions": [],
+      "summary": "The image's digest.json in the response envelope.",
+      "x_operation_id": "ams-insights/admin/images/v1/get-overview"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "limit",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "offset",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "status",
+          "required": false
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/images",
+      "permissions": [],
+      "summary": "Analysed images of the namespace's account, most recently analysed first.",
+      "x_operation_id": "ams-insights/admin/images/v1/list"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "query-assets",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "imageId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "category",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "class",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "minSizeKb",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "mode",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "name",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "nameFilter",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "sortBy",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "topN",
+          "required": false
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/images/{imageId}/assets",
+      "permissions": [],
+      "summary": "An asset query over the image's container DBs, chosen by mode, in the response envelope.",
+      "x_operation_id": "ams-insights/admin/images/v1/query-assets"
+    }
+  ],
+  "settings": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/settings",
+      "permissions": [],
+      "summary": "The namespace's AMS Insights settings: whether it is on, the stored retention values, and the last change.",
+      "x_operation_id": "ams-insights/admin/settings/v1/get"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "PUT",
+      "method": "update",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/settings",
+      "permissions": [],
+      "summary": "Turn AMS Insights on or off for the namespace. The body is exactly {\"enabled\": true} or {\"enabled\": false}.",
+      "x_operation_id": "ams-insights/admin/settings/v1/update"
+    }
+  ],
+  "status": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/ams-insights/v1/admin/namespaces/{namespace}/status",
+      "permissions": [],
+      "summary": "Whether AMS Insights is enabled for the namespace, its capture and image counts per response status, and its daily capture limits with today's usage.",
+      "x_operation_id": "ams-insights/admin/status/v1/get"
+    }
+  ]
+}

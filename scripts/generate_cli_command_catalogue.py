@@ -28,16 +28,18 @@ DEFAULT_OUTPUT = os.path.join(
 )
 
 SERVICES = [
-    "achievement", "ams", "basic", "challenge", "chat", "cloudsave",
-    "config", "csm", "ehs", "gametelemetry", "gdpr", "group", "iam", "inventory",
+    "achievement", "ams", "amsinsights", "basic", "challenge", "chat", "cloudsave",
+    "config", "crashreporting", "csm", "ehs", "gametelemetry", "gdpr", "group", "iam", "inventory",
     "leaderboard", "legal", "lobby", "loginqueue", "match2",
     "platform", "reporting", "seasonpass", "session", "sessionhistory",
     "social", "ugc",
 ]
 
 DISPLAY_NAMES = {
+    "amsinsights": "ams-insights",
     "cloudsave": "cloud-save",
     "config": "namespace-config",
+    "crashreporting": "crash-reporting",
     "gametelemetry": "game-telemetry",
     "loginqueue": "login-queue",
     "match2": "matchmaking",

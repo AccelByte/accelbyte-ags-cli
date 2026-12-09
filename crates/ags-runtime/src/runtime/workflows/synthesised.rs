@@ -10,7 +10,7 @@ use ags_protocol::workflow::{
     WorkflowInputSpec,
 };
 
-use crate::runtime::dispatch::requires_confirmation;
+use crate::runtime::dispatch::operation_requires_confirmation;
 use crate::runtime::workflows::auto_derive::find_operation;
 
 /// Prefix of a `WorkflowId` minted by [`synthesise_workflow_definition`] for a
@@ -151,7 +151,11 @@ pub fn synthesise_workflow_definition(
                 operation: operation_id.clone(),
             }),
             dependencies: vec![],
-            confirm: requires_confirmation(operation.http_method, &operation.name),
+            confirm: operation_requires_confirmation(
+                operation.http_method,
+                &operation.name,
+                operation.id.as_str(),
+            ),
             is_optional: false,
             continue_on_failure: false,
             skip_if_exists: false,

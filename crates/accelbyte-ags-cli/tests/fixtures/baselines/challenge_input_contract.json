@@ -117,6 +117,11 @@
           "location": "path",
           "name": "namespace",
           "required": true
+        },
+        {
+          "location": "query",
+          "name": "safeDelete",
+          "required": false
         }
       ],
       "path": "/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/tied",
@@ -144,6 +149,27 @@
       "permissions": [],
       "summary": "Retrieves a challenge by code",
       "x_operation_id": "challenge/admin/challenges/v1/get"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get-slots",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "challengeCode",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/slots",
+      "permissions": [],
+      "summary": "Get Challenge Slots",
+      "x_operation_id": "challenge/admin/challenges/v1/get-slots"
     },
     {
       "has_request_body": false,
@@ -522,6 +548,32 @@
     {
       "has_request_body": true,
       "http_method": "PUT",
+      "method": "move-to-slot",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "challengeCode",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "code",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/challenge/v1/admin/namespaces/{namespace}/challenges/{challengeCode}/goals/{code}/slots",
+      "permissions": [],
+      "summary": "Move Goal to Another Slot",
+      "x_operation_id": "challenge/admin/goals/v1/move-to-slot"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "PUT",
       "method": "update",
       "parameters": [
         {
@@ -547,6 +599,27 @@
     }
   ],
   "progress": [
+    {
+      "has_request_body": true,
+      "http_method": "POST",
+      "method": "cancel-failed-rewards",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "userId",
+          "required": true
+        }
+      ],
+      "path": "/challenge/v1/admin/namespaces/{namespace}/users/{userId}/rewards/resolve",
+      "permissions": [],
+      "summary": "Resolves failed rewards of a user without granting them",
+      "x_operation_id": "challenge/admin/progress/v1/cancel-failed-rewards"
+    },
     {
       "has_request_body": true,
       "http_method": "POST",
@@ -661,6 +734,11 @@
           "location": "query",
           "name": "challengeCode",
           "required": false
+        },
+        {
+          "location": "query",
+          "name": "includeOneTimeEvent",
+          "required": false
         }
       ],
       "path": "/challenge/v1/admin/namespaces/{namespace}/progress/evaluate",
@@ -682,12 +760,38 @@
           "location": "query",
           "name": "challengeCode",
           "required": false
+        },
+        {
+          "location": "query",
+          "name": "includeOneTimeEvent",
+          "required": false
         }
       ],
       "path": "/challenge/v1/public/namespaces/{namespace}/users/me/progress/evaluate",
       "permissions": [],
       "summary": "Triggers progression evaluation for the current user",
       "x_operation_id": "challenge/public/progress/v1/evaluate"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "POST",
+      "method": "grant-failed-rewards",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "userId",
+          "required": true
+        }
+      ],
+      "path": "/challenge/v1/admin/namespaces/{namespace}/users/{userId}/rewards/regrant",
+      "permissions": [],
+      "summary": "Grants the failed rewards of a user again",
+      "x_operation_id": "challenge/admin/progress/v1/grant-failed-rewards"
     },
     {
       "has_request_body": false,
@@ -739,6 +843,47 @@
       "permissions": [],
       "summary": "Lists a user's goal progressions",
       "x_operation_id": "challenge/admin/progress/v1/list"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list-failed-grants",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "ambiguous",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "challengeCode",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "limit",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "offset",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "userId",
+          "required": false
+        }
+      ],
+      "path": "/challenge/v1/admin/namespaces/{namespace}/rewards/failed-grants",
+      "permissions": [],
+      "summary": "Lists the rewards whose grant failed",
+      "x_operation_id": "challenge/admin/progress/v1/list-failed-grants"
     },
     {
       "has_request_body": false,
@@ -928,6 +1073,118 @@
       "permissions": [],
       "summary": "Lists a user's earned rewards",
       "x_operation_id": "challenge/admin/progress/v1/list-user-rewards"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "POST",
+      "method": "reset-my-streak",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "challengeCode",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/challenge/v1/public/namespaces/{namespace}/users/me/challenges/{challengeCode}/streak-restart",
+      "permissions": [],
+      "summary": "Starts the held streak of the current user over",
+      "x_operation_id": "challenge/public/progress/v1/reset-my-streak"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "POST",
+      "method": "restore-my-cycle",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "challengeCode",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "cycleStart",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/challenge/v1/public/namespaces/{namespace}/users/me/challenges/{challengeCode}/cycles/{cycleStart}/recover",
+      "permissions": [],
+      "summary": "Recovers a missed cycle of the current user",
+      "x_operation_id": "challenge/public/progress/v1/restore-my-cycle"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "PUT",
+      "method": "update-streak",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "challengeCode",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "userId",
+          "required": true
+        }
+      ],
+      "path": "/challenge/v1/admin/namespaces/{namespace}/users/{userId}/challenges/{challengeCode}/streak",
+      "permissions": [],
+      "summary": "Fixes the streak of a player",
+      "x_operation_id": "challenge/admin/progress/v1/update-streak"
+    }
+  ],
+  "retention": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/challenge/v1/admin/namespaces/{namespace}/retention",
+      "permissions": [],
+      "summary": "Gets the retention settings of a namespace",
+      "x_operation_id": "challenge/admin/retention/v1/get"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "PUT",
+      "method": "update",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "allowNew",
+          "required": false
+        }
+      ],
+      "path": "/challenge/v1/admin/namespaces/{namespace}/retention",
+      "permissions": [],
+      "summary": "Sets the retention cleanup mode of a namespace",
+      "x_operation_id": "challenge/admin/retention/v1/update"
     }
   ],
   "schedules": [

@@ -1,0 +1,546 @@
+{
+  "crash-groups": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "groupId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/crash-groups/{groupId}",
+      "permissions": [],
+      "summary": "Gets a crash group",
+      "x_operation_id": "crash-reporting/admin/crash-groups/v1/get"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "limit",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "offset",
+          "required": false
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/crash-groups",
+      "permissions": [],
+      "summary": "Lists crash groups",
+      "x_operation_id": "crash-reporting/admin/crash-groups/v1/list"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list-crashes",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "groupId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "limit",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "offset",
+          "required": false
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/crash-groups/{groupId}/crashes",
+      "permissions": [],
+      "summary": "Lists the crashes of a crash group",
+      "x_operation_id": "crash-reporting/admin/crash-groups/v1/list-crashes"
+    }
+  ],
+  "crash-usage": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/crash-usage",
+      "permissions": [],
+      "summary": "Gets the crash usage of the studio",
+      "x_operation_id": "crash-reporting/admin/crash-usage/v1/get"
+    }
+  ],
+  "crashes": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "download-log",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "crashId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/crashes/{crashId}/log",
+      "permissions": [],
+      "summary": "Downloads a crash log",
+      "x_operation_id": "crash-reporting/admin/crashes/v1/download-log"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "crashId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/crashes/{crashId}",
+      "permissions": [],
+      "summary": "Gets a crash",
+      "x_operation_id": "crash-reporting/admin/crashes/v1/get"
+    }
+  ],
+  "data-deletions": [
+    {
+      "has_request_body": true,
+      "http_method": "POST",
+      "method": "create",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/data-deletions",
+      "permissions": [],
+      "summary": "Queues a bulk delete",
+      "x_operation_id": "crash-reporting/admin/data-deletions/v1/create"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "jobId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/data-deletions/{jobId}",
+      "permissions": [],
+      "summary": "Gets a bulk delete job",
+      "x_operation_id": "crash-reporting/admin/data-deletions/v1/get"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get-latest",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/data-deletions/latest",
+      "permissions": [],
+      "summary": "Gets the newest bulk delete job",
+      "x_operation_id": "crash-reporting/admin/data-deletions/v1/get-latest"
+    }
+  ],
+  "fps-drop-usage": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/fps-drop-usage",
+      "permissions": [],
+      "summary": "Gets the FPS drop usage of the studio",
+      "x_operation_id": "crash-reporting/admin/fps-drop-usage/v1/get"
+    }
+  ],
+  "fps-drops": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "fpsDropId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/fps-drops/{fpsDropId}",
+      "permissions": [],
+      "summary": "Gets an FPS drop",
+      "x_operation_id": "crash-reporting/admin/fps-drops/v1/get"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "build",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "from",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "level",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "limit",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "offset",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "platform",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "q",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "session_id",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "to",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "version",
+          "required": false
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/fps-drops",
+      "permissions": [],
+      "summary": "Lists FPS drops",
+      "x_operation_id": "crash-reporting/admin/fps-drops/v1/list"
+    }
+  ],
+  "releases": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/releases",
+      "permissions": [],
+      "summary": "Gets the CLI and SDK releases",
+      "x_operation_id": "crash-reporting/admin/releases/v1/get"
+    }
+  ],
+  "sessions": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "sessionId",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/sessions/{sessionId}",
+      "permissions": [],
+      "summary": "Gets a session",
+      "x_operation_id": "crash-reporting/admin/sessions/v1/get"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get-facets",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "version",
+          "required": false
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/sessions/facets",
+      "permissions": [],
+      "summary": "Gets the session filter values",
+      "x_operation_id": "crash-reporting/admin/sessions/v1/get-facets"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get-profiler",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "sessionId",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "from",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "max_points",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "to",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "types",
+          "required": false
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/sessions/{sessionId}/profilers",
+      "permissions": [],
+      "summary": "Gets the profiler chart of a session",
+      "x_operation_id": "crash-reporting/admin/sessions/v1/get-profiler"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list-crashes",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "sessionId",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/sessions/{sessionId}/crashes",
+      "permissions": [],
+      "summary": "Lists the crashes of a session",
+      "x_operation_id": "crash-reporting/admin/sessions/v1/list-crashes"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list-fps-drops",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "sessionId",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/sessions/{sessionId}/fps-drops",
+      "permissions": [],
+      "summary": "Lists the FPS drops of a session",
+      "x_operation_id": "crash-reporting/admin/sessions/v1/list-fps-drops"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "search",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "build",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "from",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "has_crash",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "limit",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "offset",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "platform",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "q",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "to",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "version",
+          "required": false
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/sessions",
+      "permissions": [],
+      "summary": "Searches sessions",
+      "x_operation_id": "crash-reporting/admin/sessions/v1/search"
+    }
+  ],
+  "settings": [
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/settings",
+      "permissions": [],
+      "summary": "Gets the settings",
+      "x_operation_id": "crash-reporting/admin/settings/v1/get"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "PUT",
+      "method": "update",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/adt-core/v1/admin/namespaces/{namespace}/settings",
+      "permissions": [],
+      "summary": "Updates the settings",
+      "x_operation_id": "crash-reporting/admin/settings/v1/update"
+    }
+  ]
+}

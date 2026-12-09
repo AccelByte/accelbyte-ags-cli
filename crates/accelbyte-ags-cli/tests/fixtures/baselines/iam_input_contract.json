@@ -276,6 +276,16 @@
     },
     {
       "has_request_body": true,
+      "http_method": "PATCH",
+      "method": "update-module-package",
+      "parameters": [],
+      "path": "/iam/v3/admin/clientConfig/permissions/package",
+      "permissions": [],
+      "summary": "Set permission module package info",
+      "x_operation_id": "iam/admin/client-config/v3/update-module-package"
+    },
+    {
+      "has_request_body": true,
       "http_method": "PUT",
       "method": "upsert-permissions",
       "parameters": [
@@ -910,34 +920,50 @@
     {
       "has_request_body": false,
       "http_method": "GET",
-      "method": "get",
+      "method": "get-by-field",
       "parameters": [
         {
           "location": "path",
           "name": "field",
           "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
         }
       ],
-      "path": "/iam/v3/public/inputValidations/{field}",
+      "path": "/iam/v3/public/namespaces/{namespace}/inputValidations/{field}",
       "permissions": [],
-      "summary": "Retrieves input validation configuration for a specific field",
-      "x_operation_id": "iam/public/input-validations/v3/get"
+      "summary": "Public Get Input Validation by field",
+      "x_operation_id": "iam/public/input-validations/v3/get-by-field"
     },
     {
       "has_request_body": false,
       "http_method": "GET",
-      "method": "list",
-      "parameters": [],
-      "path": "/iam/v3/admin/inputValidations",
-      "permissions": [],
-      "summary": "Retrieves input validation configurations",
-      "x_operation_id": "iam/admin/input-validations/v3/list"
-    },
-    {
-      "has_request_body": false,
-      "http_method": "GET",
-      "method": "list",
+      "method": "list-by-namespace",
       "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/admin/namespaces/{namespace}/inputValidations",
+      "permissions": [],
+      "summary": "Admin Get Input Validations",
+      "x_operation_id": "iam/admin/input-validations/v3/list-by-namespace"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list-by-namespace",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
         {
           "location": "query",
           "name": "defaultOnEmpty",
@@ -949,36 +975,47 @@
           "required": false
         }
       ],
-      "path": "/iam/v3/public/inputValidations",
+      "path": "/iam/v3/public/namespaces/{namespace}/inputValidations",
       "permissions": [],
-      "summary": "Retrieves input validation configurations",
-      "x_operation_id": "iam/public/input-validations/v3/list"
+      "summary": "Public Get Input Validations",
+      "x_operation_id": "iam/public/input-validations/v3/list-by-namespace"
     },
     {
       "has_request_body": false,
       "http_method": "DELETE",
-      "method": "reset",
+      "method": "reset-by-namespace",
       "parameters": [
         {
           "location": "path",
           "name": "field",
           "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
         }
       ],
-      "path": "/iam/v3/admin/inputValidations/{field}",
+      "path": "/iam/v3/admin/namespaces/{namespace}/inputValidations/{field}",
       "permissions": [],
-      "summary": "Resets input validation to default configurations",
-      "x_operation_id": "iam/admin/input-validations/v3/reset"
+      "summary": "Admin Reset Input Validations",
+      "x_operation_id": "iam/admin/input-validations/v3/reset-by-namespace"
     },
     {
       "has_request_body": true,
       "http_method": "PUT",
-      "method": "update",
-      "parameters": [],
-      "path": "/iam/v3/admin/inputValidations",
+      "method": "update-by-namespace",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/admin/namespaces/{namespace}/inputValidations",
       "permissions": [],
-      "summary": "Updates input validation configurations",
-      "x_operation_id": "iam/admin/input-validations/v3/update"
+      "summary": "Admin Update Input Validations",
+      "x_operation_id": "iam/admin/input-validations/v3/update-by-namespace"
     }
   ],
   "oauth2": [
@@ -1244,6 +1281,11 @@
         },
         {
           "location": "query",
+          "name": "issuerNamespace",
+          "required": false
+        },
+        {
+          "location": "query",
           "name": "loginWebBased",
           "required": false
         },
@@ -1489,6 +1531,38 @@
     {
       "has_request_body": false,
       "http_method": "GET",
+      "method": "get-authorization-server-metadata-by-namespace",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/iam/.well-known/oauth-authorization-server/{namespace}",
+      "permissions": [],
+      "summary": "OAuth Authorization Server Metadata",
+      "x_operation_id": "iam/public/oauth2/v1/get-authorization-server-metadata-by-namespace"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get-consent-details",
+      "parameters": [
+        {
+          "location": "query",
+          "name": "request_id",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/oauth/consent",
+      "permissions": [],
+      "summary": "OAuth2 consent details API",
+      "x_operation_id": "iam/public/oauth2/v3/get-consent-details"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
       "method": "get-country-location",
       "parameters": [],
       "path": "/iam/v3/location/country",
@@ -1575,7 +1649,17 @@
         },
         {
           "location": "form_data",
+          "name": "appId",
+          "required": false
+        },
+        {
+          "location": "form_data",
           "name": "client_id",
+          "required": false
+        },
+        {
+          "location": "form_data",
+          "name": "code_verifier",
           "required": false
         },
         {
@@ -1596,6 +1680,11 @@
         {
           "location": "form_data",
           "name": "platform_token",
+          "required": false
+        },
+        {
+          "location": "form_data",
+          "name": "redirect_uri",
           "required": false
         },
         {
@@ -1631,7 +1720,17 @@
         },
         {
           "location": "form_data",
+          "name": "appId",
+          "required": false
+        },
+        {
+          "location": "form_data",
           "name": "client_id",
+          "required": false
+        },
+        {
+          "location": "form_data",
+          "name": "code_verifier",
           "required": false
         },
         {
@@ -1652,6 +1751,11 @@
         {
           "location": "form_data",
           "name": "platform_token",
+          "required": false
+        },
+        {
+          "location": "form_data",
+          "name": "redirect_uri",
           "required": false
         },
         {
@@ -1880,7 +1984,7 @@
         {
           "location": "form_data",
           "name": "client_id",
-          "required": true
+          "required": false
         },
         {
           "location": "form_data",
@@ -1908,6 +2012,11 @@
       "http_method": "POST",
       "method": "login-simultaneous",
       "parameters": [
+        {
+          "location": "form_data",
+          "name": "appId",
+          "required": false
+        },
         {
           "location": "form_data",
           "name": "nativePlatform",
@@ -1939,6 +2048,11 @@
       "http_method": "POST",
       "method": "login-simultaneous",
       "parameters": [
+        {
+          "location": "form_data",
+          "name": "appId",
+          "required": false
+        },
         {
           "location": "form_data",
           "name": "nativePlatform",
@@ -1984,6 +2098,22 @@
       "permissions": [],
       "summary": "Logs out the current user",
       "x_operation_id": "iam/public/oauth2/v3/logout"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "POST",
+      "method": "register-dynamic-client-by-namespace",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/oauth/namespace/{namespace}/register",
+      "permissions": [],
+      "summary": "[Dynamic client register] Register Client",
+      "x_operation_id": "iam/public/oauth2/v3/register-dynamic-client-by-namespace"
     },
     {
       "has_request_body": false,
@@ -2109,6 +2239,27 @@
       "permissions": [],
       "summary": "Sends a two-factor authentication code",
       "x_operation_id": "iam/public/oauth2/v3/send-mfa-code"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "POST",
+      "method": "submit-consent",
+      "parameters": [
+        {
+          "location": "form_data",
+          "name": "decision",
+          "required": true
+        },
+        {
+          "location": "form_data",
+          "name": "request_id",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/oauth/consent",
+      "permissions": [],
+      "summary": "OAuth2 consent decision API",
+      "x_operation_id": "iam/public/oauth2/v3/submit-consent"
     },
     {
       "has_request_body": false,
@@ -2239,6 +2390,11 @@
       "http_method": "POST",
       "method": "verify-platform-token",
       "parameters": [
+        {
+          "location": "form_data",
+          "name": "appId",
+          "required": false
+        },
         {
           "location": "form_data",
           "name": "platform_token",
@@ -2372,6 +2528,22 @@
       "permissions": [],
       "summary": "Retrieves third-party platform credentials",
       "x_operation_id": "iam/admin/platform-credentials/v3/get"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get-defaults",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "platformId",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/admin/platforms/{platformId}/defaults",
+      "permissions": [],
+      "summary": "Get Third Party Platform Defaults",
+      "x_operation_id": "iam/admin/platform-credentials/v3/get-defaults"
     },
     {
       "has_request_body": false,
@@ -3418,6 +3590,193 @@
       "x_operation_id": "iam/admin/sso-credentials/v3/update"
     }
   ],
+  "studio-domains": [
+    {
+      "has_request_body": true,
+      "http_method": "POST",
+      "method": "create",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/admin/namespaces/{namespace}/domains",
+      "permissions": [],
+      "summary": "Adds a studio domain",
+      "x_operation_id": "iam/admin/studio-domains/v3/create"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "DELETE",
+      "method": "delete",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "domain",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/admin/namespaces/{namespace}/domains/{domain}",
+      "permissions": [],
+      "summary": "Deletes a studio domain",
+      "x_operation_id": "iam/admin/studio-domains/v3/delete"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "domain",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "limit",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "offset",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "status",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "studioNamespace",
+          "required": false
+        }
+      ],
+      "path": "/iam/v3/admin/namespaces/{namespace}/domains",
+      "permissions": [],
+      "summary": "Lists studio domains",
+      "x_operation_id": "iam/admin/studio-domains/v3/list"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "POST",
+      "method": "verify",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "domain",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/admin/namespaces/{namespace}/domains/{domain}/verify",
+      "permissions": [],
+      "summary": "Verifies a studio domain",
+      "x_operation_id": "iam/admin/studio-domains/v3/verify"
+    }
+  ],
+  "studio-sso-domains": [
+    {
+      "has_request_body": true,
+      "http_method": "POST",
+      "method": "create",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/admin/namespaces/{namespace}/sso/domains",
+      "permissions": [],
+      "summary": "Creates a studio SSO setting",
+      "x_operation_id": "iam/admin/studio-sso-domains/v3/create"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "DELETE",
+      "method": "delete",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "domain",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "platformId",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/admin/namespaces/{namespace}/sso/domains/{domain}/platforms/{platformId}",
+      "permissions": [],
+      "summary": "Deletes a studio SSO setting",
+      "x_operation_id": "iam/admin/studio-sso-domains/v3/delete"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "list",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/admin/namespaces/{namespace}/sso/domains",
+      "permissions": [],
+      "summary": "Lists studio SSO settings",
+      "x_operation_id": "iam/admin/studio-sso-domains/v3/list"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "PATCH",
+      "method": "update",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "domain",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "platformId",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/admin/namespaces/{namespace}/sso/domains/{domain}/platforms/{platformId}",
+      "permissions": [],
+      "summary": "Updates a studio SSO setting",
+      "x_operation_id": "iam/admin/studio-sso-domains/v3/update"
+    }
+  ],
   "tags": [
     {
       "has_request_body": true,
@@ -4008,6 +4367,27 @@
     {
       "has_request_body": true,
       "http_method": "POST",
+      "method": "accept-platform-invite",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "invitationId",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        }
+      ],
+      "path": "/iam/v4/public/namespaces/{namespace}/users/invite/{invitationId}/platform",
+      "permissions": [],
+      "summary": "Creates a user account from an invitation and links a platform account",
+      "x_operation_id": "iam/public/users/v4/accept-platform-invite"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "POST",
       "method": "add-permission",
       "parameters": [
         {
@@ -4025,32 +4405,6 @@
       "permissions": [],
       "summary": "Adds permissions to the user",
       "x_operation_id": "iam/admin/users/v3/add-permission"
-    },
-    {
-      "has_request_body": false,
-      "http_method": "POST",
-      "method": "assign-role",
-      "parameters": [
-        {
-          "location": "path",
-          "name": "namespace",
-          "required": true
-        },
-        {
-          "location": "path",
-          "name": "roleId",
-          "required": true
-        },
-        {
-          "location": "path",
-          "name": "userId",
-          "required": true
-        }
-      ],
-      "path": "/iam/v3/admin/namespaces/{namespace}/users/{userId}/roles/{roleId}",
-      "permissions": [],
-      "summary": "Assigns a role to a user",
-      "x_operation_id": "iam/admin/users/v3/assign-role"
     },
     {
       "has_request_body": true,
@@ -4266,6 +4620,16 @@
     {
       "has_request_body": true,
       "http_method": "POST",
+      "method": "check-platform-invite",
+      "parameters": [],
+      "path": "/iam/v4/public/users/invite/platform/check",
+      "permissions": [],
+      "summary": "Checks the account state of a platform account before studio sign up",
+      "x_operation_id": "iam/public/users/v4/check-platform-invite"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "POST",
       "method": "create",
       "parameters": [
         {
@@ -4403,6 +4767,16 @@
     {
       "has_request_body": true,
       "http_method": "POST",
+      "method": "create-platform-invite",
+      "parameters": [],
+      "path": "/iam/v4/public/users/invite/platform",
+      "permissions": [],
+      "summary": "Creates a game studio invitation from a platform account",
+      "x_operation_id": "iam/public/users/v4/create-platform-invite"
+    },
+    {
+      "has_request_body": true,
+      "http_method": "POST",
       "method": "create-test",
       "parameters": [
         {
@@ -4484,6 +4858,21 @@
       "http_method": "POST",
       "method": "force-link-platform",
       "parameters": [
+        {
+          "location": "form_data",
+          "name": "appId",
+          "required": false
+        },
+        {
+          "location": "form_data",
+          "name": "codeVerifier",
+          "required": false
+        },
+        {
+          "location": "form_data",
+          "name": "redirectUri",
+          "required": false
+        },
         {
           "location": "form_data",
           "name": "ticket",
@@ -5028,6 +5417,11 @@
       "parameters": [
         {
           "location": "form_data",
+          "name": "appId",
+          "required": false
+        },
+        {
+          "location": "form_data",
           "name": "platformToken",
           "required": true
         },
@@ -5108,6 +5502,42 @@
       "permissions": [],
       "summary": "Generates a third-party platform login URL for web account linking",
       "x_operation_id": "iam/public/users/v3/get-platform-web-link"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "GET",
+      "method": "get-platform-web-reauth",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "platformId",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "clientId",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "operation",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "redirectUri",
+          "required": false
+        }
+      ],
+      "path": "/iam/v3/public/namespaces/{namespace}/users/me/platforms/{platformId}/web/reauth",
+      "permissions": [],
+      "summary": "Initiate Platform Web Re-authentication",
+      "x_operation_id": "iam/public/users/v3/get-platform-web-reauth"
     },
     {
       "has_request_body": false,
@@ -5261,6 +5691,11 @@
       "parameters": [
         {
           "location": "form_data",
+          "name": "appId",
+          "required": false
+        },
+        {
+          "location": "form_data",
           "name": "ticket",
           "required": true
         },
@@ -5290,6 +5725,16 @@
       "http_method": "POST",
       "method": "link-platform-account",
       "parameters": [
+        {
+          "location": "form_data",
+          "name": "appId",
+          "required": false
+        },
+        {
+          "location": "form_data",
+          "name": "codeVerifier",
+          "required": false
+        },
         {
           "location": "form_data",
           "name": "redirectUri",
@@ -5852,6 +6297,68 @@
     },
     {
       "has_request_body": false,
+      "http_method": "GET",
+      "method": "process-platform-web-reauth-callback",
+      "parameters": [
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "platformId",
+          "required": true
+        },
+        {
+          "location": "query",
+          "name": "code",
+          "required": false
+        },
+        {
+          "location": "query",
+          "name": "state",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/public/namespaces/{namespace}/users/me/platforms/{platformId}/web/reauth/establish",
+      "permissions": [],
+      "summary": "Platform Web Re-auth Callback",
+      "x_operation_id": "iam/public/users/v3/process-platform-web-reauth-callback"
+    },
+    {
+      "has_request_body": false,
+      "http_method": "POST",
+      "method": "process-platform-web-reauth-redirect",
+      "parameters": [
+        {
+          "location": "form_data",
+          "name": "code",
+          "required": false
+        },
+        {
+          "location": "form_data",
+          "name": "state",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "namespace",
+          "required": true
+        },
+        {
+          "location": "path",
+          "name": "platformId",
+          "required": true
+        }
+      ],
+      "path": "/iam/v3/public/namespaces/{namespace}/users/me/platforms/{platformId}/web/reauth/process",
+      "permissions": [],
+      "summary": "Complete Platform Web Re-auth",
+      "x_operation_id": "iam/public/users/v3/process-platform-web-reauth-redirect"
+    },
+    {
+      "has_request_body": false,
       "http_method": "DELETE",
       "method": "remove-permission",
       "parameters": [
@@ -5955,32 +6462,6 @@
       "x_operation_id": "iam/public/users/v3/resolve-web-auth-redirect"
     },
     {
-      "has_request_body": false,
-      "http_method": "DELETE",
-      "method": "revoke-role",
-      "parameters": [
-        {
-          "location": "path",
-          "name": "namespace",
-          "required": true
-        },
-        {
-          "location": "path",
-          "name": "roleId",
-          "required": true
-        },
-        {
-          "location": "path",
-          "name": "userId",
-          "required": true
-        }
-      ],
-      "path": "/iam/v3/admin/namespaces/{namespace}/users/{userId}/roles/{roleId}",
-      "permissions": [],
-      "summary": "Removes a role from a user",
-      "x_operation_id": "iam/admin/users/v3/revoke-role"
-    },
-    {
       "has_request_body": true,
       "http_method": "DELETE",
       "method": "revoke-role",
@@ -6000,27 +6481,6 @@
       "permissions": [],
       "summary": "Removes roles from a user",
       "x_operation_id": "iam/admin/users/v4/revoke-role"
-    },
-    {
-      "has_request_body": true,
-      "http_method": "DELETE",
-      "method": "revoke-roles",
-      "parameters": [
-        {
-          "location": "path",
-          "name": "namespace",
-          "required": true
-        },
-        {
-          "location": "path",
-          "name": "userId",
-          "required": true
-        }
-      ],
-      "path": "/iam/v3/admin/namespaces/{namespace}/users/{userId}/roles",
-      "permissions": [],
-      "summary": "Removes roles from a user",
-      "x_operation_id": "iam/admin/users/v3/revoke-roles"
     },
     {
       "has_request_body": false,

@@ -24,6 +24,11 @@ pub(crate) const SERVICES: &[ServiceManifest] = &[
         description: "Multiplayer server fleet management and orchestration",
     },
     ServiceManifest {
+        internal: "amsinsights",
+        display: "ams-insights",
+        description: "Memory and CPU analysis of AMS server captures and server images",
+    },
+    ServiceManifest {
         internal: "basic",
         display: "basic",
         description: "User profiles, namespaces, and file uploads",
@@ -42,6 +47,11 @@ pub(crate) const SERVICES: &[ServiceManifest] = &[
         internal: "cloudsave",
         display: "cloud-save",
         description: "Cloud save records for games and players (binary and JSON)",
+    },
+    ServiceManifest {
+        internal: "crashreporting",
+        display: "crash-reporting",
+        description: "Game crash reports, crash groups, FPS drops, sessions and settings",
     },
     ServiceManifest {
         internal: "csm",
@@ -243,6 +253,32 @@ pub static RESOURCE_DESCRIPTIONS: &[(&str, &str, &str)] = &[
         "watchdogs",
         "Server health monitoring and watchdog heartbeats",
     ),
+    // amsinsights
+    (
+        "amsinsights",
+        "capture-guidance",
+        "CaptureSDK command-line flags for an engine and memory budget",
+    ),
+    (
+        "amsinsights",
+        "captures",
+        "Server captures and their memory and CPU analyses",
+    ),
+    (
+        "amsinsights",
+        "images",
+        "Analysed server images and their asset queries",
+    ),
+    (
+        "amsinsights",
+        "settings",
+        "Whether AMS Insights is enabled for a namespace",
+    ),
+    (
+        "amsinsights",
+        "status",
+        "AMS Insights capture and image counts and daily capture limits",
+    ),
     // basic
     ("basic", "config", "Publisher and namespace configuration"),
     (
@@ -285,6 +321,11 @@ pub static RESOURCE_DESCRIPTIONS: &[(&str, &str, &str)] = &[
         "challenge",
         "progress",
         "Player challenge progression tracking",
+    ),
+    (
+        "challenge",
+        "retention",
+        "Cleanup settings for expired challenge records",
     ),
     (
         "challenge",
@@ -365,6 +406,48 @@ pub static RESOURCE_DESCRIPTIONS: &[(&str, &str, &str)] = &[
         "config",
         "email-templates",
         "Email templates for a namespace's email sender accounts",
+    ),
+    // crashreporting
+    (
+        "crashreporting",
+        "crash-groups",
+        "Groups of similar crashes and the crashes in each group",
+    ),
+    (
+        "crashreporting",
+        "crash-usage",
+        "Crash usage of the studio for the current month",
+    ),
+    ("crashreporting", "crashes", "Crash reports and their logs"),
+    (
+        "crashreporting",
+        "data-deletions",
+        "Bulk crash reporting data deletion jobs",
+    ),
+    (
+        "crashreporting",
+        "fps-drop-usage",
+        "FPS drop usage of the studio for the current month",
+    ),
+    (
+        "crashreporting",
+        "fps-drops",
+        "FPS drops recorded in game sessions, with their frame times and likely cause",
+    ),
+    (
+        "crashreporting",
+        "releases",
+        "Crash reporter CLI and SDK releases",
+    ),
+    (
+        "crashreporting",
+        "sessions",
+        "Game sessions, their crashes, FPS drops and profiler charts",
+    ),
+    (
+        "crashreporting",
+        "settings",
+        "Crash reporting settings for a namespace",
     ),
     // csm
     ("csm", "app-ui", "App UI hosting and asset management"),
@@ -538,6 +621,16 @@ pub static RESOURCE_DESCRIPTIONS: &[(&str, &str, &str)] = &[
         "iam",
         "sso-credentials",
         "SSO credential and platform login configuration",
+    ),
+    (
+        "iam",
+        "studio-domains",
+        "Studio domains and their DNS ownership verification",
+    ),
+    (
+        "iam",
+        "studio-sso-domains",
+        "Admin Portal single sign-on settings for verified studio domains",
     ),
     ("iam", "tags", "User account tag management"),
     (
@@ -1011,6 +1104,7 @@ mod new_service_description_tests {
         assert_eq!(internal_name("session-history"), Some("sessionhistory"));
         assert_eq!(internal_name("game-telemetry"), Some("gametelemetry"));
         assert_eq!(internal_name("namespace-config"), Some("config"));
+        assert_eq!(internal_name("ams-insights"), Some("amsinsights"));
         assert_eq!(internal_name("ugc"), Some("ugc"));
     }
 
@@ -1046,6 +1140,7 @@ mod new_service_description_tests {
         assert_eq!(display_name("sessionhistory"), Some("session-history"));
         assert_eq!(display_name("gametelemetry"), Some("game-telemetry"));
         assert_eq!(display_name("config"), Some("namespace-config"));
+        assert_eq!(display_name("amsinsights"), Some("ams-insights"));
         assert_eq!(display_name("ugc"), Some("ugc"));
     }
 

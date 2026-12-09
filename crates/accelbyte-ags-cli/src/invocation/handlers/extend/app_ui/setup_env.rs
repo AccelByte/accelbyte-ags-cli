@@ -12,6 +12,7 @@ use clap::ArgMatches;
 use crate::errors::CliError;
 use crate::frontend::{write_stderr_line, Frontend};
 use crate::invocation::flags::GlobalFlags;
+use crate::invocation::handlers::project_file::atomic_write_env_file;
 use crate::invocation::InvocationOutcome;
 use ags_protocol::output::{CommandOutput, SetupEnvOutput, SetupEnvStatus};
 
@@ -463,64 +464,6 @@ fn upsert_env_values(content: &str, values: &[(String, String)]) -> String {
     }
 
     result
-}
-
-// ── Atomic write ──
-
-/// Write content to the target path atomically: write to a temporary file
-/// in the same directory, then rename into place. On rename failure the
-/// temporary file is removed. Permissions are 0o644 (world-readable for
-/// build tools), matching the Go source.
-fn atomic_write_env_file(target: &Path, content: &str) -> Result<(), CliError> {
-    use std::io::Write;
-
-    let dir = target.parent().ok_or_else(|| {
-        CliError::Internal(anyhow::anyhow!(
-            "cannot determine parent directory of '{}'",
-            target.display()
-        ))
-    })?;
-
-    let mut tmp = tempfile::Builder::new()
-        .prefix(".ags-tmp-")
-        .tempfile_in(dir)
-        .map_err(|e| {
-            CliError::Internal(anyhow::anyhow!(
-                "failed to create temporary file in '{}': {e}",
-                dir.display()
-            ))
-        })?;
-
-    tmp.write_all(content.as_bytes())
-        .map_err(|e| CliError::Internal(anyhow::anyhow!("failed to write temporary file: {e}")))?;
-
-    tmp.as_file()
-        .sync_all()
-        .map_err(|e| CliError::Internal(anyhow::anyhow!("failed to sync temporary file: {e}")))?;
-
-    // Set permissions to 0o644 on Unix (world-readable for build tools).
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let perms = std::fs::Permissions::from_mode(0o644);
-        tmp.as_file().set_permissions(perms).map_err(|e| {
-            CliError::Internal(anyhow::anyhow!(
-                "failed to set permissions on temporary file: {e}"
-            ))
-        })?;
-    }
-
-    tmp.persist(target).map_err(|e| {
-        // persist() consumes the NamedTempFile; on failure the temp file
-        // is automatically cleaned up by the PersistError's Drop impl.
-        CliError::Internal(anyhow::anyhow!(
-            "failed to rename temporary file to '{}': {}",
-            target.display(),
-            e.error
-        ))
-    })?;
-
-    Ok(())
 }
 
 #[cfg(test)]

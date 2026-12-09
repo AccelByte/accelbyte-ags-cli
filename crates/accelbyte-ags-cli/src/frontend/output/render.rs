@@ -161,6 +161,20 @@ pub(crate) fn render_output(
                 )
             }
         },
+        CommandOutput::CrashUrl(crash_url_output) => match format {
+            RenderFormat::Human => {
+                crate::frontend::output::human::commands::crash_url::render_crash_url_output(
+                    crash_url_output,
+                    options,
+                )
+            }
+            RenderFormat::Json => {
+                crate::frontend::output::json::commands::crash_url::render_crash_url_output(
+                    crash_url_output,
+                    options,
+                )
+            }
+        },
         CommandOutput::AppUiUpload(upload_output) => match format {
             RenderFormat::Human => {
                 crate::frontend::output::human::commands::app_ui_upload::render_app_ui_upload_output(

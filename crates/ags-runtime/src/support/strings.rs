@@ -85,11 +85,37 @@ pub(crate) fn capitalize_first(string: &str) -> String {
 
 // ── Word Transforms ──
 
-/// Nouns whose trailing `s` is not a plural marker — acronyms (`qos` =
-/// Quality of Service) and proper nouns (`oculus`) — so the heuristic below
-/// would wrongly strip it (`qos` → `qo`). Compared case-insensitively against
-/// the whole identifier, including kebab-case resource names.
-const UNCOUNTABLE: &[&str] = &["qos", "iap-oculus"];
+/// Nouns whose trailing `s` is not a plural marker, so the heuristic below
+/// would wrongly strip it (`qos` to `qo`, `status` to `statu`): acronyms
+/// (`qos` = Quality of Service), proper nouns (`oculus`), singular nouns
+/// ending in `us` (`status`), and resources that are one object under a
+/// plural name (`settings`, so a success line reads "Updated settings").
+/// Compared case-insensitively against the whole identifier, including
+/// kebab-case resource names.
+const UNCOUNTABLE: &[&str] = &["qos", "iap-oculus", "status", "settings"];
+
+/// Plural endings after which `singularize` drops the whole "es" (`crashes`
+/// gives `crash`), unless the word is in [`KEEPS_E_BEFORE_ES`]. Compared
+/// case-insensitively.
+const ES_AFTER_CH_SH_X: &[&str] = &["ches", "shes", "xes"];
+
+/// Plurals ending in -ches, -shes or -xes whose singular itself ends in "e",
+/// so they lose only the "s" (`caches` gives `cache`, not `cach`). Compared
+/// case-insensitively against the last kebab-case word of the name.
+///
+/// When a bundled resource name ends in -ches, -shes or -xes, decide whether
+/// its singular ends in "e": if so, add it to this list; otherwise add it to
+/// the reviewed list `REVIEWED_LOSES_ES` in this file's tests. The test
+/// `every_bundled_es_plural_is_reviewed` fails until one of the two holds it.
+const KEEPS_E_BEFORE_ES: &[&str] = &[
+    "caches",
+    "niches",
+    "avalanches",
+    "headaches",
+    "moustaches",
+    "mustaches",
+    "quiches",
+];
 
 /// Convert a plural noun to singular form.
 pub(crate) fn singularize(name: &str) -> String {
@@ -99,9 +125,27 @@ pub(crate) fn singularize(name: &str) -> String {
     {
         return name.to_string();
     }
+    let last_word = name.rsplit('-').next().unwrap_or(name);
+    let keeps_e = KEEPS_E_BEFORE_ES
+        .iter()
+        .any(|word| word.eq_ignore_ascii_case(last_word));
+    let lowercase = name.to_ascii_lowercase();
     if let Some(stem) = name.strip_suffix("ies") {
         format!("{stem}y")
-    } else if let Some(stem) = name.strip_suffix("es").filter(|s| s.ends_with('s')) {
+    } else if ES_AFTER_CH_SH_X
+        .iter()
+        .any(|suffix| lowercase.ends_with(suffix))
+    {
+        // The suffix is ASCII, so slicing the original name by its byte
+        // length lands on a char boundary and keeps the original casing.
+        let dropped = if keeps_e { "s".len() } else { "es".len() };
+        name[..name.len() - dropped].to_string()
+    } else if let Some(stem) = name
+        .strip_suffix("es")
+        .filter(|s| s.ends_with("ss") || s.ends_with("us"))
+    {
+        // Only -sses and -uses (`passes`, `statuses`) lose "es". Other -ses
+        // plurals (`releases`, `databases`) lose just the "s" below.
         stem.to_string()
     } else if let Some(stem) = name.strip_suffix('s').filter(|s| !s.ends_with('s')) {
         stem.to_string()
@@ -402,6 +446,176 @@ mod tests {
         assert_eq!(singularize("qos"), "qos");
         assert_eq!(singularize("QoS"), "QoS");
         assert_eq!(singularize("iap-oculus"), "iap-oculus");
+        assert_eq!(singularize("status"), "status");
+        assert_eq!(singularize("settings"), "settings");
+    }
+
+    /// `status` and `settings` are kept whole for every service. Each resource
+    /// listed below is one object per namespace (no ID in its paths), so its
+    /// messages read "Settings not found" and "Updated settings", not
+    /// "Setting ...". A new service with one of these resource names fails
+    /// here, so its messages are checked on purpose rather than changed by
+    /// accident.
+    #[test]
+    fn test_uncountable_resource_names_are_reviewed_per_service() {
+        use crate::catalogue::Catalogue;
+
+        let mut found: Vec<(String, String)> = Vec::new();
+        for service in Catalogue::service_ids() {
+            let schema = Catalogue::load_bundled(service)
+                .unwrap_or_else(|e| panic!("bundled spec '{service}' must load: {e:?}"));
+            for resource in &schema.resources {
+                if matches!(resource.name.as_str(), "status" | "settings") {
+                    found.push((service.to_string(), resource.name.clone()));
+                }
+            }
+        }
+        found.sort();
+        assert_eq!(
+            found,
+            [
+                ("amsinsights".to_string(), "settings".to_string()),
+                ("amsinsights".to_string(), "status".to_string()),
+                ("crashreporting".to_string(), "settings".to_string()),
+            ]
+        );
+    }
+
+    /// A plural ending in -ches, -shes or -xes drops the whole "es", so
+    /// `crashes` names a `crash`, not a `crashe`.
+    #[test]
+    fn singularize_drops_es_after_ch_sh_and_x() {
+        assert_eq!(singularize("crashes"), "crash");
+        assert_eq!(singularize("matches"), "match");
+        assert_eq!(singularize("wishes"), "wish");
+        assert_eq!(singularize("boxes"), "box");
+        assert_eq!(singularize("build-matches"), "build-match");
+    }
+
+    /// A word whose singular already ends in "e" keeps it, including when it
+    /// is the last word of a kebab-case name, and -zes stays on the plain "s"
+    /// rule.
+    #[test]
+    fn singularize_keeps_the_e_of_words_that_end_in_e() {
+        assert_eq!(singularize("caches"), "cache");
+        assert_eq!(singularize("niches"), "niche");
+        assert_eq!(singularize("build-caches"), "build-cache");
+        assert_eq!(singularize("sizes"), "size");
+        assert_eq!(singularize("devices"), "device");
+        assert_eq!(singularize("files"), "file");
+        assert_eq!(singularize("images"), "image");
+        assert_eq!(singularize("templates"), "template");
+    }
+
+    /// The -sses, -uses and plain "s" rules are unchanged by the -ches,
+    /// -shes and -xes rule.
+    #[test]
+    fn singularize_keeps_sses_uses_and_plain_s_rules() {
+        assert_eq!(singularize("classes"), "class");
+        assert_eq!(singularize("addresses"), "address");
+        assert_eq!(singularize("statuses"), "status");
+        assert_eq!(singularize("users"), "user");
+        assert_eq!(singularize("releases"), "release");
+        assert_eq!(singularize("databases"), "database");
+        assert_eq!(singularize("passes"), "pass");
+    }
+
+    /// The -ches, -shes and -xes rule ignores case, like the keep-e list and
+    /// the uncountable list, and keeps the original casing of the stem.
+    #[test]
+    fn singularize_ignores_case_for_ch_sh_and_x() {
+        assert_eq!(singularize("CRASHES"), "CRASH");
+        assert_eq!(singularize("Build-Matches"), "Build-Match");
+        assert_eq!(singularize("BOXES"), "BOX");
+        assert_eq!(singularize("Build-CACHES"), "Build-CACHE");
+    }
+
+    /// Only the last kebab-case word is compared against the keep-e list, so
+    /// an earlier word that happens to be on the list changes nothing.
+    #[test]
+    fn singularize_checks_only_the_last_kebab_word_against_keeps_e() {
+        assert_eq!(singularize("caches-matches"), "caches-match");
+        assert_eq!(singularize("matches-caches"), "matches-cache");
+    }
+
+    /// Plurals ending in -ches, -shes or -xes that have been reviewed and
+    /// correctly lose the whole "es" (`crashes` gives `crash`). A word whose
+    /// singular ends in "e" belongs in `KEEPS_E_BEFORE_ES` instead.
+    const REVIEWED_LOSES_ES: &[&str] = &["crashes"];
+
+    /// Return the `(service, resource)` pairs whose last kebab-case word ends
+    /// in -ches, -shes or -xes (ignoring case) and is in neither
+    /// `KEEPS_E_BEFORE_ES` nor `REVIEWED_LOSES_ES`.
+    fn unreviewed_es_plurals<'a>(
+        pairs: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Vec<(&'a str, &'a str)> {
+        pairs
+            .into_iter()
+            .filter(|(_, resource)| {
+                let last_word = resource
+                    .rsplit('-')
+                    .next()
+                    .unwrap_or(resource)
+                    .to_ascii_lowercase();
+                ES_AFTER_CH_SH_X
+                    .iter()
+                    .any(|suffix| last_word.ends_with(suffix))
+                    && !KEEPS_E_BEFORE_ES
+                        .iter()
+                        .chain(REVIEWED_LOSES_ES)
+                        .any(|word| word.eq_ignore_ascii_case(&last_word))
+            })
+            .collect()
+    }
+
+    /// A new -ches name is flagged until it is reviewed; a keep-e word and a
+    /// plain "s" plural are not.
+    #[test]
+    fn unreviewed_es_plurals_flags_a_new_name() {
+        let flagged =
+            unreviewed_es_plurals([("iam", "cliches"), ("iam", "caches"), ("iam", "users")]);
+        assert_eq!(flagged, vec![("iam", "cliches")]);
+    }
+
+    /// Every bundled resource name whose last kebab-case word ends in -ches,
+    /// -shes or -xes has been reviewed: its last word is either in
+    /// `KEEPS_E_BEFORE_ES` (keeps the "e") or in `REVIEWED_LOSES_ES` (loses
+    /// "es"). Membership is exact on purpose, so each new name is a decision.
+    #[test]
+    fn every_bundled_es_plural_is_reviewed() {
+        let schemas: Vec<(&str, ags_protocol::catalogue::ServiceSchema)> =
+            crate::catalogue::Catalogue::service_ids()
+                .map(|service| {
+                    let schema = crate::catalogue::Catalogue::load_bundled(service).unwrap_or_else(
+                        |error| panic!("bundled spec {service} must load: {}", error.message),
+                    );
+                    (service, schema)
+                })
+                .collect();
+        assert!(
+            !schemas.is_empty(),
+            "no bundled services found; the guard would silently pass"
+        );
+        let pairs = schemas.iter().flat_map(|(service, schema)| {
+            schema
+                .resources
+                .iter()
+                .map(move |resource| (*service, resource.name.as_str()))
+        });
+        let unreviewed = unreviewed_es_plurals(pairs);
+        assert!(
+            unreviewed.is_empty(),
+            "resource names ending in -ches, -shes or -xes have not been reviewed:\n{}\n\
+             If the singular ends in \"e\", add the last word to KEEPS_E_BEFORE_ES; \
+             otherwise add it to REVIEWED_LOSES_ES.",
+            unreviewed
+                .iter()
+                .map(|(service, resource)| format!(
+                    "  resource `{resource}` in service `{service}`"
+                ))
+                .collect::<Vec<_>>()
+                .join("\n")
+        );
     }
 
     /// Count-aware pluralization returns singular for 1, plural otherwise.

@@ -38,6 +38,29 @@ mod tests {
         assert!(script.contains("complete -c ags"));
     }
 
+    /// Completion scripts are generated from this tree, and every generator
+    /// offers hidden commands too, so the hand-written `crash-url` group is
+    /// left out of the tree until it is listed. `crash-reporting` itself is
+    /// the bundled service and appears once, as the only root command of
+    /// that name.
+    #[test]
+    fn test_completion_tree_lists_crash_url_under_crash_reporting_only_when_turned_on() {
+        let root = builder::build_full_command();
+        let crash_reporting: Vec<&clap::Command> = root
+            .get_subcommands()
+            .filter(|command| command.get_name() == "crash-reporting")
+            .collect();
+        assert_eq!(crash_reporting.len(), 1);
+        assert!(
+            crash_reporting[0].find_subcommand("crashes").is_some(),
+            "crash-reporting must be the bundled service"
+        );
+        assert_eq!(
+            crash_reporting[0].find_subcommand("crash-url").is_some(),
+            builder::LIST_CRASH_REPORTING_COMMANDS
+        );
+    }
+
     #[test]
     fn test_powershell_script_has_register_marker() {
         let script = generate_completion_script(Shell::PowerShell);

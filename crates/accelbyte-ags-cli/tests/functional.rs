@@ -1,6 +1,8 @@
 #[path = "common/mod.rs"]
 mod common;
 
+#[path = "functional/ams_insights_service.rs"]
+mod ams_insights_service;
 #[path = "functional/ams_upload.rs"]
 mod ams_upload;
 #[path = "functional/app_ui_setup_env.rs"]
@@ -21,6 +23,10 @@ mod completions_enum_permissive;
 mod completions_full_tree;
 #[path = "functional/config/mod.rs"]
 mod config;
+#[path = "functional/crash_reporting_service.rs"]
+mod crash_reporting_service;
+#[path = "functional/crash_url.rs"]
+mod crash_url;
 
 #[path = "functional/app_lifecycle_wait.rs"]
 mod app_lifecycle_wait;

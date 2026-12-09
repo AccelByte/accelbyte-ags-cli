@@ -423,6 +423,7 @@ AGS CLI covers every AccelByte Gaming Services API. Run `ags --help` for the liv
 |---------|----------|-------------|
 | Achievement | `achievement` | Player achievements, badges, and progression |
 | AMS | `ams` | Multiplayer server fleet management and orchestration |
+| AMS Insights | `ams-insights` | Memory and CPU analysis of AMS server captures and server images |
 | Basic | `basic` | User profiles, namespaces, and file uploads |
 | Challenge | `challenge` | Challenge definitions, goals, and progression |
 | Chat | `chat` | Chat messaging, moderation, and filtering |
